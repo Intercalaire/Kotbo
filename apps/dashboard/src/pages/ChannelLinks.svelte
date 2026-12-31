@@ -18,6 +18,7 @@
     updateChannelLinkMember,
     removeChannelLinkMember,
   } from '../lib/api';
+  import { withFreshMembers } from '../lib/channelLinks';
   import ModulePage from '../lib/components/ModulePage.svelte';
   import RefreshButton from '../lib/components/RefreshButton.svelte';
   import Papicon from '../lib/components/Papicon.svelte';
@@ -110,7 +111,8 @@
       groups = (await fetchChannelLinks()) ?? [];
       if (configGroup) {
         const openId = configGroup.id;
-        configGroup = groups.find((g) => g.id === openId) ?? null;
+        const fresh = groups.find((g) => g.id === openId);
+        configGroup = fresh ? withFreshMembers(configGroup, fresh) : null;
         if (!configGroup) showConfigModal = false;
       }
     } catch (err) {

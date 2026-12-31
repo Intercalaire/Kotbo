@@ -4,6 +4,7 @@
   import { fetchEvaluations, generateEvaluation } from '../lib/api';
   import { toast } from '../lib/stores/toast.svelte';
   import ModulePage from '../lib/components/ModulePage.svelte';
+  import MemberName from '../lib/components/MemberName.svelte';
   import Papicon from '../lib/components/Papicon.svelte';
   import LoadingHint from '../lib/components/LoadingHint.svelte';
   import Button from '../lib/components/ui/Button.svelte';
@@ -138,7 +139,7 @@
           <tbody>
             {#each data.latestByStaff as ev}
               <tr class="border-b border-outline-variant/5 hover:bg-surface-container-high/10 transition-colors">
-                <td class="px-3 py-2.5 font-mono text-xs text-on-surface-variant">{ev.staffUserId}</td>
+                <td class="px-3 py-2.5 text-xs text-on-surface-variant"><MemberName userId={ev.staffUserId} /></td>
                 <td class="px-3 py-2.5">
                   <div class="flex items-center gap-2">
                     <span class="text-sm font-semibold" style="color: {getScoreColor(ev.activityScore)}">{ev.activityScore}</span>
@@ -199,7 +200,7 @@
       <div class="space-y-0.5">
         {#each data.evaluations as ev}
           <div class="flex items-center gap-3 py-2.5 px-3 border-b border-outline-variant/5 last:border-b-0 hover:bg-surface-container-high/10 transition-colors rounded-lg">
-            <span class="font-mono text-xs text-on-surface-variant shrink-0">{ev.staffUserId}</span>
+            <span class="text-xs text-on-surface-variant shrink-0"><MemberName userId={ev.staffUserId} /></span>
             <span class="text-sm font-bold shrink-0" style="color: {getScoreColor(ev.overallScore)}">{ev.overallScore}/100</span>
             <span class="flex-1 min-w-0 text-xs text-on-surface-variant truncate">
               {m.evx_history_line({ messages: ev.totalMessages, hours: Math.round(ev.totalVoiceMinutes / 60), sanctions: ev.sanctionsHandled, tickets: ev.ticketsResolved })}

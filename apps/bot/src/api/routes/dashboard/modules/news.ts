@@ -130,8 +130,9 @@ export function createNewsRouter(client: Client) {
         data: {
           title: body.title !== undefined ? body.title : undefined,
           content: body.content !== undefined ? body.content : undefined,
-          summary: body.summary !== undefined ? body.summary : undefined,
-          imageUrl: body.imageUrl !== undefined ? body.imageUrl : undefined,
+          // Vidé dans l'éditeur : effacé, comme à la création.
+          summary: body.summary !== undefined ? body.summary || null : undefined,
+          imageUrl: body.imageUrl !== undefined ? body.imageUrl || null : undefined,
           category: body.category !== undefined ? body.category : undefined,
           subcategory: body.subcategory !== undefined ? body.subcategory : undefined,
           published: body.published !== undefined ? body.published : undefined,

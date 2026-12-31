@@ -1,6 +1,6 @@
 <script lang="ts">
   import { m, dateLocale } from '../lib/i18n';
-  import { escapeHtml, safeUrl } from '../lib/emojiParser';
+  import { newsMarkdownHtml } from '../lib/newsMarkdown';
   import { channelDisplayName } from '../lib/channelUtils';
   import { onMount } from 'svelte';
   import { router } from 'tinro';
@@ -98,6 +98,9 @@
     m.news_cat_blog(),
     m.news_cat_staff()
   ]);
+
+  /** Le champ est libre : sans celles des articles, une catégorie maison restait introuvable. */
+  const filterCategories = $derived([...new Set([...categories, ...articles.map((article) => article.category).filter(Boolean)])]);
 
   const filteredArticles = $derived(
     (articles || []).filter(art => {
@@ -242,8 +245,8 @@
     const payload = {
       title,
       content,
-      summary: summary || undefined,
-      imageUrl: imageUrl || undefined,
+      summary,
+      imageUrl,
       category,
       subcategory: subcategory || '',
       published,
@@ -266,10 +269,10 @@
     if (!(await confirmDialog.danger(m.news_confirm_delete_article()))) return;
 
     await actionState.run(async () => {
-      await deleteNews(id);
+      if (!(await deleteNews(id))) return false;
       await loadArticles();
       return true;
-    }, { successMessage: m.news_toast_article_deleted() });
+    }, { successMessage: m.news_toast_article_deleted(), failureMessage: '' });
   }
 
   async function handleSaveConfig() {
@@ -296,10 +299,10 @@
     if (!(await confirmDialog.danger(m.news_confirm_delete_config()))) return;
 
     await actionState.run(async () => {
-      await deleteNewsCategoryConfig(id);
+      if (!(await deleteNewsCategoryConfig(id))) return false;
       await loadConfigs();
       return true;
-    }, { successMessage: m.news_toast_config_deleted() });
+    }, { successMessage: m.news_toast_config_deleted(), failureMessage: '' });
   }
 
   function copyRssUrl() {
@@ -307,30 +310,8 @@
     toast.success(m.news_rss_copied_toast());
   }
 
-  // Markdown live preview parser
-  function interpretMarkdown(text: string) {
-    if (!text) return `<p class="text-on-surface-variant italic">${m.news_preview_empty_content()}</p>`;
-    
-    return escapeHtml(text)
-      // Headers
-      .replace(/^### (.*$)/gim, '<h5 class="text-sm font-semibold text-primary mt-4 mb-2">$1</h5>')
-      .replace(/^## (.*$)/gim, '<h4 class="text-base font-semibold text-on-surface mt-6 mb-3 border-b border-outline-variant/20 pb-1">$1</h4>')
-      .replace(/^# (.*$)/gim, '<h3 class="text-xl font-semibold text-on-surface mt-8 mb-4">$1</h3>')
-      // Bold & Italic
-      .replace(/\*\*(.*?)\*\*/g, '<strong class="font-bold text-primary">$1</strong>')
-      .replace(/\*(.*?)\*/g, '<em class="italic">$1</em>')
-      // Links
-      .replace(/\[(.*?)\]\((.*?)\)/g, (_match, label: string, url: string) => {
-        const href = safeUrl(url);
-        if (!href) return label;
-        return `<a href="${href}" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline font-bold">${label}</a>`;
-      })
-      // Blockquotes
-      .replace(/^> (.*$)/gim, '<blockquote class="border-l-4 border-primary/30 pl-4 py-1 my-2 bg-primary/5 rounded-r-lg italic text-sm text-on-surface-variant">$1</blockquote>')
-      // List items
-      .replace(/^- (.*$)/gim, '<li class="ml-4 list-disc text-sm text-on-surface-variant">$1</li>')
-      // Line breaks
-      .replace(/\n/g, '<br/>');
+  function previewHtml(text: string) {
+    return text ? newsMarkdownHtml(text) : `<p class="text-on-surface-variant italic">${m.news_preview_empty_content()}</p>`;
   }
 
   function formatDate(date: string) {
@@ -516,6 +497,7 @@
             </button>
             <button 
               onclick={handleSave}
+              disabled={actionState.state.loading}
               class="btn btn-primary"
             >
               {isEditing ? m.news_update_btn() : m.news_submit_create_btn()}
@@ -550,8 +532,8 @@
             <p class="text-sm font-medium text-on-surface-variant border-l-2 border-outline-variant/30 pl-4 py-1 italic mb-6">{summary}</p>
           {/if}
           <div class="text-sm text-on-surface-variant leading-relaxed">
-            <!-- eslint-disable-next-line svelte/no-at-html-tags -- interpretMarkdown passe par escapeHtml, et les liens par safeUrl -->
-            {@html interpretMarkdown(content)}
+            <!-- eslint-disable-next-line svelte/no-at-html-tags -- newsMarkdownHtml passe par escapeHtml, et les liens par safeUrl -->
+            {@html previewHtml(content)}
           </div>
         </div>
       </section>
@@ -626,7 +608,7 @@
                 class="bg-surface-container-high/40 border border-field-border rounded-lg px-4 py-2.5 text-xs outline-none focus:ring-2 focus:ring-primary/20 transition-all"
               >
                 <option value="ALL">{m.news_filter_all()}</option>
-                {#each categories as cat}
+                {#each filterCategories as cat}
                   <option value={cat}>{cat}</option>
                 {/each}
               </select>

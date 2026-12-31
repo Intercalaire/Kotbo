@@ -2263,7 +2263,7 @@
 
   async function handleDeleteReminder(reminderId: string) {
     try {
-      await deleteReminder(reminderId);
+      if (!(await deleteReminder(reminderId))) return;
       toast.success(m.planning_reminder_deleted());
       await refreshAll();
     } catch (e) {

@@ -4,6 +4,8 @@
   import { dashboardStore } from '../lib/stores/dashboard.svelte';
   import { authStore } from '../lib/stores/auth.svelte';
   import ModulePage from '../lib/components/ModulePage.svelte';
+  import LoadError from '../lib/components/LoadError.svelte';
+  import { scheduledEmbedProblem } from '../lib/scheduledEmbed';
   import { createAsyncActionState } from '../lib/asyncAction.svelte';
   import Papicon from '../lib/components/Papicon.svelte';
   import InlineFeedback from '../lib/components/InlineFeedback.svelte';
@@ -32,7 +34,9 @@
   const deleteAction = createAsyncActionState();
   const runAction = createAsyncActionState();
 
-  let loading = $state(false);
+  let loading = $state(true);
+  /** Lue au moins une fois : sans cela, une panne se lisait « il n'y a rien ». */
+  let schedulesLoaded = $state(false);
   type Schedule = {
     id: string;
     name: string;
@@ -112,6 +116,7 @@
     try {
       const data = await fetchSchedules(authStore.selectedGuildId ?? '');
       schedules = data || [];
+      schedulesLoaded = true;
     } catch (error) {
       console.error('Impossible de charger les planifications :', error);
     }
@@ -127,6 +132,7 @@
   }
 
   function openCreateModal() {
+    createAction.clearFeedback();
     isEditing = false;
     formName = '';
     formType = 'CHANNEL_RESET';
@@ -147,6 +153,7 @@
   }
 
   function openEditModal(schedule: Schedule) {
+    createAction.clearFeedback();
     isEditing = true;
     selectedSchedule = schedule;
     formName = schedule.name;
@@ -174,6 +181,12 @@
     }
 
     showCreateModal = true;
+  }
+
+  function openDeleteModal(schedule: Schedule) {
+    deleteAction.clearFeedback();
+    selectedSchedule = schedule;
+    showDeleteModal = true;
   }
 
   async function handleSaveSchedule() {
@@ -205,6 +218,11 @@
       createAction.setError(m.schx_need_content());
       return;
     }
+    const embedProblem = formType === 'SEND_MESSAGE' ? scheduledEmbedProblem({ color: formEmbedColor, imageUrl: formEmbedImageUrl }) : null;
+    if (embedProblem) {
+      createAction.setError(embedProblem === 'image' ? m.schx_err_embed_image() : m.schx_err_embed_color());
+      return;
+    }
 
     const payload = {
       name: formName,
@@ -223,8 +241,8 @@
               ? {
                   title: formEmbedTitle,
                   description: formEmbedDescription,
-                  color: formEmbedColor,
-                  imageUrl: formEmbedImageUrl,
+                  color: formEmbedColor.trim(),
+                  imageUrl: formEmbedImageUrl.trim(),
                 }
               : null,
             allowMentions: formAllowMentions,
@@ -242,23 +260,21 @@
       showCreateModal = false;
       await loadSchedules();
       return true;
-    }, {
-      successMessage: isEditing ? m.schedules_success_updated() : m.schedules_success_created()
     });
   }
 
   async function handleDeleteSchedule() {
     if (!selectedSchedule) return;
+    const { id } = selectedSchedule;
     await deleteAction.run(async () => {
-      if (!selectedSchedule) return false;
-      await deleteSchedule(selectedSchedule.id, authStore.selectedGuildId ?? '');
+      if (!(await deleteSchedule(id, authStore.selectedGuildId ?? ''))) return false;
       showDeleteModal = false;
       selectedSchedule = null;
       await loadSchedules();
+      // Sur la page : la fenêtre qui portait ce message vient de se fermer.
+      updateAction.setMessage(m.schedules_success_deleted());
       return true;
-    }, {
-      successMessage: m.schedules_success_deleted()
-    });
+    }, { failureMessage: '' });
   }
 
   async function handleToggleActive(schedule: Schedule, enabled: boolean) {
@@ -348,6 +364,8 @@
           <Skeleton height="100%" radius="1.5rem" />
         </div>
       {/each}
+    {:else if !schedulesLoaded}
+      <div class="col-span-full"><LoadError onRetry={loadSchedules} /></div>
     {:else if schedules.length === 0}
       <div class="col-span-full bg-surface-container-low/30 border border-outline-variant/10 rounded-xl p-12 flex flex-col items-center justify-center text-center space-y-4">
         <div class="w-16 h-16 bg-surface-container-high/40 rounded-full flex items-center justify-center text-on-surface-variant/40 border border-outline-variant/10">
@@ -432,7 +450,7 @@
                 disabled={updateAction.state.loading}
               />
               <ActionButton
-                onClick={() => { selectedSchedule = schedule; showDeleteModal = true; }}
+                onClick={() => openDeleteModal(schedule)}
                 variant="danger"
                 size="sm"
                 label={m.schedules_btn_delete()}
@@ -661,7 +679,7 @@
     <!-- Footer Actions -->
     <div class="flex justify-end gap-3 pt-2">
       <ActionButton onClick={() => showCreateModal = false} variant="muted" label={m.schedules_btn_cancel()} />
-      <ActionButton onClick={handleSaveSchedule} variant="primary" label={isEditing ? m.schedules_btn_save() : m.schedules_btn_create()} />
+      <ActionButton onClick={handleSaveSchedule} variant="primary" label={isEditing ? m.schedules_btn_save() : m.schedules_btn_create()} disabled={createAction.state.loading} />
     </div>
     <InlineFeedback state={createAction} />
   </div>
@@ -677,7 +695,7 @@
     </p>
     <div class="flex justify-end gap-3 pt-2">
       <ActionButton onClick={() => showDeleteModal = false} variant="muted" label={m.schedules_btn_cancel()} />
-      <ActionButton onClick={handleDeleteSchedule} variant="danger" label={m.schedules_btn_delete()} />
+      <ActionButton onClick={handleDeleteSchedule} variant="danger" label={m.schedules_btn_delete()} disabled={deleteAction.state.loading} />
     </div>
     <InlineFeedback state={deleteAction} />
   </div>

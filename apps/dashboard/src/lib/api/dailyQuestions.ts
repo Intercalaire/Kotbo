@@ -30,7 +30,11 @@ export type DailyQuestionSeries = DailyQuestionSeriesSettings & { id: string; qu
 export const fetchDailyQuestions = () =>
   dashboardRequest<{ series: DailyQuestionSeries[] }>('/daily-questions', { method: 'GET' });
 
-export const saveDailyQuestionSeries = (id: string | null, payload: DailyQuestionSeriesSettings) =>
+/** Sans `nextRunAt`, la prochaine publication d'une série existante ne bouge pas. */
+export const saveDailyQuestionSeries = (
+  id: string | null,
+  payload: Omit<DailyQuestionSeriesSettings, 'nextRunAt'> & { nextRunAt?: string },
+) =>
   dashboardRequest<{ id: string }>(id ? `/daily-questions/${id}` : '/daily-questions', { method: id ? 'PATCH' : 'POST', payload });
 
 export const deleteDailyQuestionSeries = (id: string) =>

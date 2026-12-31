@@ -8,7 +8,6 @@
    * la config anti-raid ; les règles de fichiers par salon sont enregistrées
    * une par une, immédiatement.
    */
-  import { onMount } from 'svelte';
   import { gotoTab } from '../lib/tabRouting';
   import { pageTabItems } from '../lib/config/pageTabs';
   import { Tabs } from '../lib/components/ui';
@@ -191,14 +190,13 @@
   async function removeRule(rule: FileFilterRule) {
     busy = true;
     try {
-      await deleteFileRule(rule.id, authStore.selectedGuildId);
+      if (!(await deleteFileRule(rule.id, authStore.selectedGuildId))) return;
       rules = rules.filter((r) => r.id !== rule.id);
     } finally {
       busy = false;
     }
   }
 
-  onMount(load);
   $effect(() => {
     if (authStore.selectedGuildId) void load();
   });

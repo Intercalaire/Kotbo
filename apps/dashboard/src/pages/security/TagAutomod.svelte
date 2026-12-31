@@ -90,8 +90,13 @@
     const last = events.at(-1);
     if (!last) return;
     const ev = await fetchTagAutomodEvents({ before: last.createdAt, limit: 20 }).catch(() => null);
-    events = [...events, ...(ev?.events ?? [])];
-    eventsMore = ev?.hasMore ?? false;
+    // Le bouton reste après un échec : il fallait recharger la page pour réessayer.
+    if (!ev) {
+      toast.error(m.d7_loading_error());
+      return;
+    }
+    events = [...events, ...ev.events];
+    eventsMore = ev.hasMore;
   }
 
   /** Enregistre aussitôt, avec retour arrière si l'appel échoue. */

@@ -19,6 +19,7 @@
   import SearchableSelect from '../lib/components/SearchableSelect.svelte';
   import Skeleton from '../lib/components/Skeleton.svelte';
   import LoadingHint from '../lib/components/LoadingHint.svelte';
+  import LoadError from '../lib/components/LoadError.svelte';
   import AntiSpamPanel from '../lib/components/AntiSpamPanel.svelte';
   import RuleSimulator from '../lib/components/automod/RuleSimulator.svelte';
   import EmojiBansPanel from '../lib/components/automod/EmojiBansPanel.svelte';
@@ -33,7 +34,9 @@
   } from '../lib/api';
 
   const actionState = createAsyncActionState();
-  let loading = $state(false);
+  let loading = $state(true);
+  /** Lue au moins une fois : avant, le formulaire ne porte que des valeurs d'usine. */
+  let configLoaded = $state(false);
   // « nicknames » est rendu par la page enveloppe (security/Filters) : il figure ici pour que l'onglet existe.
   const FILTER_TABS = ['bot', 'discord', 'security', 'behavioral', 'servers', 'emojis', 'exceptions', 'simulator', 'nicknames', 'tags'] as const;
   let activeTab = $state<string>('bot');
@@ -224,7 +227,7 @@
     inviteAllowedGuildsInput = (config.inviteFilterAllowedGuilds || []).join('\n');
   }
 
-  onMount(async () => {
+  async function loadConfig() {
     loading = true;
     try {
       await dashboardStore.refresh();
@@ -234,13 +237,16 @@
         savedConfig = JSON.parse(JSON.stringify(res.config));
         syncListInputs();
         if (res.isOwner) isOwner = true;
+        configLoaded = true;
       }
     } catch (err) {
       console.error(err);
     } finally {
       loading = false;
     }
-  });
+  }
+
+  onMount(loadConfig);
 
   async function handleSave(): Promise<boolean> {
     if (!canManageSettings) return false;
@@ -410,6 +416,8 @@
     <div class="flex justify-center mt-4">
       <LoadingHint context="config" />
     </div>
+  {:else if !configLoaded}
+    <LoadError onRetry={loadConfig} />
   {:else}
     <Tabs
       label={m.am_page_title()}
@@ -431,7 +439,8 @@
               </h3>
               <div class="flex items-center gap-2">
                 <Button size="sm" variant="ghost" icon="history" onclick={() => openSimulator('spam')}>{m.sim_test_button()}</Button>
-              <ToggleSwitch 
+              <ToggleSwitch
+                ariaLabel={m.am_spam_title()}
                 checked={config.spamEnabled} 
                 onToggle={(v: boolean) => config.spamEnabled = v} 
                 disabled={!canManageSettings}
@@ -486,6 +495,7 @@
                     <p class="text-xs text-on-surface-variant ml-2 mt-1">{m.am_spam_group_desc()}</p>
                   </div>
                   <ToggleSwitch
+                    ariaLabel={m.am_spam_group_title()}
                     checked={config.spamGroupSlowmodeEnabled}
                     onToggle={(v: boolean) => config.spamGroupSlowmodeEnabled = v}
                     disabled={!canManageSettings}
@@ -526,6 +536,7 @@
                     <p class="text-xs text-on-surface-variant ml-2 mt-1">{m.amx_slowmode_desc()}</p>
                   </div>
                   <ToggleSwitch
+                    ariaLabel={m.amx_slowmode()}
                     checked={config.preventiveSlowmodeEnabled}
                     onToggle={(v: boolean) => config.preventiveSlowmodeEnabled = v}
                     disabled={!canManageSettings}
@@ -611,7 +622,8 @@
               </h3>
               <div class="flex items-center gap-2">
                 <Button size="sm" variant="ghost" icon="history" onclick={() => openSimulator('links')}>{m.sim_test_button()}</Button>
-              <ToggleSwitch 
+              <ToggleSwitch
+                ariaLabel={m.am_links_title()}
                 checked={config.linksEnabled} 
                 onToggle={(v: boolean) => config.linksEnabled = v} 
                 disabled={!canManageSettings}
@@ -674,6 +686,7 @@
                 <p class="text-xs text-on-surface-variant mt-1">{m.am_hate_desc()}</p>
               </div>
               <ToggleSwitch
+                ariaLabel={m.am_hate_title()}
                 checked={config.hateSymbolsEnabled}
                 onToggle={(v: boolean) => config.hateSymbolsEnabled = v}
                 disabled={!canManageSettings}
@@ -732,7 +745,8 @@
               </h3>
               <div class="flex items-center gap-2">
                 <Button size="sm" variant="ghost" icon="history" onclick={() => openSimulator('caps')}>{m.sim_test_button()}</Button>
-              <ToggleSwitch 
+              <ToggleSwitch
+                ariaLabel={m.am_caps_title()}
                 checked={config.capsEnabled} 
                 onToggle={(v: boolean) => config.capsEnabled = v} 
                 disabled={!canManageSettings}
@@ -784,7 +798,8 @@
                 </h3>
                 <div class="flex items-center gap-2">
                   <Button size="sm" variant="ghost" icon="history" onclick={() => openSimulator('emojis')}>{m.sim_test_button()}</Button>
-                <ToggleSwitch 
+                <ToggleSwitch
+                  ariaLabel={m.am_emojis_title()}
                   checked={config.emojisEnabled} 
                   onToggle={(v: boolean) => config.emojisEnabled = v} 
                   disabled={!canManageSettings}
@@ -818,7 +833,8 @@
                 </h3>
                 <div class="flex items-center gap-2">
                   <Button size="sm" variant="ghost" icon="history" onclick={() => openSimulator('mentions')}>{m.sim_test_button()}</Button>
-                <ToggleSwitch 
+                <ToggleSwitch
+                  ariaLabel={m.am_mentions_title()}
                   checked={config.mentionsEnabled} 
                   onToggle={(v: boolean) => config.mentionsEnabled = v} 
                   disabled={!canManageSettings}
@@ -853,7 +869,8 @@
                   <Papicon icon="Ghost" size={18} class="text-error" />
                   {m.am_ghostping_title()}
                 </h3>
-                <ToggleSwitch 
+                <ToggleSwitch
+                  ariaLabel={m.am_ghostping_title()}
                   checked={config.ghostPingEnabled} 
                   onToggle={(v: boolean) => config.ghostPingEnabled = v} 
                   disabled={!canManageSettings}
@@ -890,7 +907,8 @@
                 </h3>
                 <div class="flex items-center gap-2">
                   <Button size="sm" variant="ghost" icon="history" onclick={() => openSimulator('everyone')}>{m.sim_test_button()}</Button>
-                <ToggleSwitch 
+                <ToggleSwitch
+                  ariaLabel={m.am_everyone_title()}
                   checked={config.antiEveryoneEnabled} 
                   onToggle={(v: boolean) => config.antiEveryoneEnabled = v} 
                   disabled={!canManageSettings}
@@ -957,6 +975,7 @@
               <div class="flex items-center gap-2">
                 <Button size="sm" variant="ghost" icon="history" onclick={() => openSimulator('keywords')}>{m.sim_test_button()}</Button>
               <ToggleSwitch
+                ariaLabel={m.am_customwords_title()}
                 checked={config.customWordsEnabled}
                 onToggle={(v: boolean) => config.customWordsEnabled = v}
                 disabled={!canManageSettings}
@@ -1035,6 +1054,7 @@
                 {m.am_profanity_title()}
               </h3>
               <ToggleSwitch
+                ariaLabel={m.am_profanity_title()}
                 checked={config.profanityEnabled}
                 onToggle={(v: boolean) => config.profanityEnabled = v}
                 disabled={!canManageSettings}
@@ -1127,6 +1147,7 @@
                 {m.am_invitefilter_title()}
               </h3>
               <ToggleSwitch
+                ariaLabel={m.am_invitefilter_title()}
                 checked={config.inviteFilterEnabled}
                 onToggle={(v: boolean) => config.inviteFilterEnabled = v}
                 disabled={!canManageSettings}
@@ -1206,6 +1227,7 @@
               {m.am_antibot_title()}
             </h3>
             <ToggleSwitch
+              ariaLabel={m.am_antibot_title()}
               checked={config.antiBotEnabled}
               onToggle={(v: boolean) => config.antiBotEnabled = v}
               disabled={!isOwner}
@@ -1324,6 +1346,7 @@
               {m.am_admin_lock()}
             </h3>
             <ToggleSwitch
+              ariaLabel={m.am_admin_lock()}
               checked={config.adminLockEnabled}
               onToggle={(v: boolean) => config.adminLockEnabled = v}
               disabled={!isOwner}
@@ -1348,6 +1371,7 @@
               <p class="text-xs text-on-surface-variant">{m.am_adminlock_staff_grant_desc()}</p>
             </div>
             <ToggleSwitch
+              ariaLabel={m.am_adminlock_staff_grant()}
               checked={config.adminLockStaffGrantAdmin}
               onToggle={(v: boolean) => config.adminLockStaffGrantAdmin = v}
               disabled={!isOwner}
@@ -1427,6 +1451,7 @@
                     </p>
                   </div>
                   <ToggleSwitch
+                    ariaLabel={m.am_burst_title()}
                     checked={config.burstSuspendEnabled}
                     onToggle={(v: boolean) => config.burstSuspendEnabled = v}
                     disabled={!isOwner}

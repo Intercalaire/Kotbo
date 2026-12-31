@@ -14,6 +14,7 @@
     type DoingListSource,
   } from '@kotbo/contracts';
   import ModulePage from '../lib/components/ModulePage.svelte';
+  import { isPastDueDay } from '../lib/dueDate';
   import Papicon from '../lib/components/Papicon.svelte';
   import Skeleton from '../lib/components/Skeleton.svelte';
   import DoingListActivity from '../lib/components/doingLists/DoingListActivity.svelte';
@@ -177,7 +178,7 @@
   }
 
   function isOverdue(item: DoingListItem) {
-    return !!item.dueDate && new Date(item.dueDate).getTime() < Date.now() && !isDoneColumn(item.columnId);
+    return !!item.dueDate && isPastDueDay(item.dueDate) && !isDoneColumn(item.columnId);
   }
 
   function matches(item: DoingListItem) {
@@ -683,7 +684,11 @@
     if (!cardOpen || !card || !canEdit) return;
     const changes = cardChanges();
     const payload = JSON.stringify(changes);
-    if (payload === '{}' || payload === lastSent) return;
+    if (payload === lastSent) return;
+    // La fiche a bougé depuis le dernier envoi : un choix refusé puis refait doit
+    // pouvoir repartir, il restait sinon à l'écran sans jamais être enregistré.
+    lastSent = '';
+    if (payload === '{}') return;
     clearTimeout(saveTimer);
     const typing = 'title' in changes || 'description' in changes;
     saveTimer = setTimeout(() => void saveChanges(), typing ? 700 : 0);

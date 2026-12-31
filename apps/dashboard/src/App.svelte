@@ -56,6 +56,19 @@
   const LEGACY_SECURITY_PATHS = Object.keys(SECURITY_LEGACY_REDIRECTS);
 
   let globalError = $state<{ message: string; stack?: string } | null>(null);
+
+  /** Relance l'affichage après un plantage ; fourni par `<svelte:boundary>`. */
+  let resetCrashedPage: (() => void) | null = null;
+  // Une page qui plante ne condamne pas les autres : sans cela, l'écran d'erreur
+  // restait même en revenant en arrière, jusqu'au rechargement complet.
+  $effect(() => {
+    void $router.path;
+    untrack(() => {
+      globalError = null;
+      resetCrashedPage?.();
+      resetCrashedPage = null;
+    });
+  });
   let showKeyboardShortcuts = $state(false);
 
   import { wizard } from "./lib/stores/onboardingWizard.svelte";
@@ -635,7 +648,7 @@
     errorStack={globalError.stack}
   />
 {:else}
-  <svelte:boundary>
+  <svelte:boundary onerror={(_error, reset) => { resetCrashedPage = reset; }}>
     {#if isPublicPage}
       <!-- Anciennes pages publiques : renvoi vers le site du serveur s'il en a un. -->
       <LegacySiteGate path={$router.path}>

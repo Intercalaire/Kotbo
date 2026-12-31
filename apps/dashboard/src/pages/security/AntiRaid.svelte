@@ -311,7 +311,7 @@
   async function decideReport(report: Report, resolved: boolean) {
     busyAction = report.id;
     try {
-      await decideMemberReport(report.id, resolved, authStore.selectedGuildId);
+      if (!(await decideMemberReport(report.id, resolved, authStore.selectedGuildId))) return;
       reports = reports.filter((r) => r.id !== report.id);
       if (reportStats) reportStats.pending = Math.max(0, reportStats.pending - 1);
       toast.success(resolved ? m.ar_report_resolved() : m.ar_report_rejected());
@@ -325,7 +325,7 @@
   async function decideInvite(request: InviteRequest, approved: boolean) {
     busyAction = request.id;
     try {
-      await decideInviteRequest(request.id, approved, authStore.selectedGuildId);
+      if (!(await decideInviteRequest(request.id, approved, authStore.selectedGuildId))) return;
       inviteRequests = inviteRequests.filter((r) => r.id !== request.id);
       pendingInvites = Math.max(0, pendingInvites - 1);
       toast.success(approved ? m.ar_invite_approved() : m.ar_request_rejected());
@@ -554,7 +554,7 @@
       <p class="text-body-sm font-medium text-on-surface">{label}</p>
       <p class="text-xs text-on-surface-variant mt-1 leading-relaxed">{help}</p>
     </div>
-    <ToggleSwitch checked={Boolean(config[field])} onToggle={(v) => (config[field] = v)} />
+    <ToggleSwitch ariaLabel={label} checked={Boolean(config[field])} onToggle={(v) => (config[field] = v)} />
   </div>
 {/snippet}
 
@@ -877,7 +877,7 @@
               <p class="text-body-sm font-medium text-on-surface">{m.arx_captcha_branding()}</p>
               <p class="text-xs text-on-surface-variant mt-1 leading-relaxed">{m.arx_captcha_branding_help()}</p>
             </div>
-            <ToggleSwitch checked={config.captchaUseServerIcon !== false} onToggle={(v) => (config.captchaUseServerIcon = v)} />
+            <ToggleSwitch ariaLabel={m.arx_captcha_branding()} checked={config.captchaUseServerIcon !== false} onToggle={(v) => (config.captchaUseServerIcon = v)} />
           </div>
         </div>
       </SectionCard>
@@ -1005,7 +1005,7 @@
                 <p class="text-body-sm font-medium text-on-surface">{m.rsg_tr_recap()}</p>
                 <p class="text-xs text-on-surface-variant mt-1 leading-relaxed">{m.rsg_tr_recap_help()}</p>
               </div>
-              <ToggleSwitch checked={Boolean(tr.recapEnabled)} onToggle={(v) => (tr.recapEnabled = v)} />
+              <ToggleSwitch ariaLabel={m.rsg_tr_recap()} checked={Boolean(tr.recapEnabled)} onToggle={(v) => (tr.recapEnabled = v)} />
             </div>
             {#if tr.recapEnabled}
               <div class="grid sm:grid-cols-2 gap-3">
@@ -1056,7 +1056,7 @@
                 <p class="text-body-sm font-medium text-on-surface">{m.rsg_tr_modlog()}</p>
                 <p class="text-xs text-on-surface-variant mt-1 leading-relaxed">{m.rsg_tr_modlog_help()}</p>
               </div>
-              <ToggleSwitch checked={Boolean(tr.modlogEnabled)} onToggle={(v) => (tr.modlogEnabled = v)} />
+              <ToggleSwitch ariaLabel={m.rsg_tr_modlog()} checked={Boolean(tr.modlogEnabled)} onToggle={(v) => (tr.modlogEnabled = v)} />
             </div>
             {#if tr.modlogEnabled}
               <label class="block">
@@ -1085,14 +1085,14 @@
                   <p class="text-body-sm font-medium text-on-surface">{m.rsg_tr_show_reason()}</p>
                   <p class="text-xs text-on-surface-variant mt-1 leading-relaxed">{m.rsg_tr_show_reason_help()}</p>
                 </div>
-                <ToggleSwitch checked={Boolean(tr.modlogShowReason)} onToggle={(v) => (tr.modlogShowReason = v)} />
+                <ToggleSwitch ariaLabel={m.rsg_tr_show_reason()} checked={Boolean(tr.modlogShowReason)} onToggle={(v) => (tr.modlogShowReason = v)} />
               </div>
               <div class="flex items-start justify-between gap-4 rounded-xl border border-outline-variant/30 px-4 py-3">
                 <div class="min-w-0">
                   <p class="text-body-sm font-medium text-on-surface">{m.rsg_tr_show_moderator()}</p>
                   <p class="text-xs text-on-surface-variant mt-1 leading-relaxed">{m.rsg_tr_show_moderator_help()}</p>
                 </div>
-                <ToggleSwitch checked={Boolean(tr.modlogShowModerator)} onToggle={(v) => (tr.modlogShowModerator = v)} />
+                <ToggleSwitch ariaLabel={m.rsg_tr_show_moderator()} checked={Boolean(tr.modlogShowModerator)} onToggle={(v) => (tr.modlogShowModerator = v)} />
               </div>
             {/if}
           </div>
@@ -1186,7 +1186,7 @@
               <p class="text-body-sm font-medium text-on-surface">{m.arx_invite_create_temporary()}</p>
               <p class="text-xs text-on-surface-variant mt-1 leading-relaxed">{m.arx_invite_create_temporary_help()}</p>
             </div>
-            <ToggleSwitch checked={invForm.temporary} onToggle={(v) => (invForm.temporary = v)} />
+            <ToggleSwitch ariaLabel={m.arx_invite_create_temporary()} checked={invForm.temporary} onToggle={(v) => (invForm.temporary = v)} />
           </div>
           <div>
             <p class="text-xs font-medium text-on-surface-variant mb-2">{m.arx_invite_create_roles()}</p>
@@ -1234,8 +1234,8 @@
                 <div class="flex items-start justify-between gap-3">
                   <div class="min-w-0 flex-1">
                     <p class="text-body-sm text-on-surface">
-                      <code class="text-2xs">{report.reporterId}</code> {m.arx_report_reports()}
-                      <code class="text-2xs">{report.targetId}</code>
+                      <MemberName userId={report.reporterId} /> {m.arx_report_reports()}
+                      <MemberName userId={report.targetId} />
                       <span class="text-on-surface-variant ml-1">· {formatRelative(report.createdAt)}</span>
                     </p>
                     <p class="mt-1 text-xs text-on-surface-variant leading-relaxed">{report.reason}</p>

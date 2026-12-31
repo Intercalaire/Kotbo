@@ -32,6 +32,9 @@
     ToggleSwitch,
   } from "../lib/components/ui";
   import MultiSelect from "../lib/components/MultiSelect.svelte";
+  import LoadError from "../lib/components/LoadError.svelte";
+  import { appendPage } from "../lib/pagedList";
+  import { errorMessage } from "@kotbo/shared";
   import { m, dateLocale } from "../lib/i18n";
 
   const PAGE_SIZE = 50;
@@ -40,10 +43,19 @@
   let total = $state(0);
   let totalCapped = $state(false);
   let hasMore = $state(false);
-  let offset = $state(0);
+  /** Lignes déjà lues côté serveur, doublons écartés compris. */
+  let offset = 0;
+  /**
+   * Date du premier résultat, posée en borne haute des pages suivantes : sans
+   * elle, chaque message arrivé depuis la recherche décale la liste d'un cran.
+   */
+  let anchor: string | undefined;
   let loading = $state(false);
   let loadingMore = $state(false);
   let hasSearched = $state(false);
+  let searchFailed = $state(false);
+  /** Seule la dernière recherche lancée a le droit d'écrire la liste. */
+  let searchRequest = 0;
 
   // Filters
   let query = $state("");
@@ -146,7 +158,7 @@
 
   let searchTimer: ReturnType<typeof setTimeout> | null = null;
 
-  function buildParams(currentOffset: number) {
+  function buildParams() {
     return {
       q: query.trim() || undefined,
       channelId: channelId || undefined,
@@ -156,40 +168,50 @@
       includeDeleted: includeDeleted || undefined,
       order,
       limit: PAGE_SIZE,
-      offset: currentOffset,
+      offset,
+      to: anchor,
     };
   }
 
   async function search(reset = true) {
+    const request = ++searchRequest;
     if (reset) {
       loading = true;
       offset = 0;
+      anchor = undefined;
     } else {
       loadingMore = true;
     }
     hasSearched = true;
     try {
-      const res = await searchMessages(buildParams(reset ? 0 : offset));
+      const res = await searchMessages(buildParams());
+      if (request !== searchRequest) return;
+      searchFailed = false;
       total = res.total;
       totalCapped = res.totalCapped;
       hasMore = res.hasMore;
-      messages = reset ? res.messages : [...messages, ...res.messages];
-    } catch {
-      if (reset) messages = [];
+      offset += res.messages.length;
+      if (reset && order === "desc") anchor = res.messages[0]?.createdAt;
+      messages = reset ? res.messages : appendPage(messages, res.messages);
+    } catch (err) {
+      if (request !== searchRequest) return;
+      if (reset) {
+        messages = [];
+        searchFailed = true;
+      } else {
+        toast.error(errorMessage(err) || m.d7_loading_error());
+      }
     } finally {
-      loading = false;
-      loadingMore = false;
+      if (request === searchRequest) {
+        loading = false;
+        loadingMore = false;
+      }
     }
   }
 
   function onQueryInput() {
     if (searchTimer) clearTimeout(searchTimer);
     searchTimer = setTimeout(() => search(true), 350);
-  }
-
-  async function loadMore() {
-    offset += PAGE_SIZE;
-    await search(false);
   }
 
   async function refreshMeta() {
@@ -274,6 +296,7 @@
     const ok = await deleteMessageLog(id);
     if (ok) {
       messages = messages.filter((m) => m.id !== id);
+      offset = Math.max(0, offset - 1);
       if (!totalCapped) total = Math.max(0, total - 1);
       pendingDeleteId = null;
     }
@@ -290,8 +313,7 @@
   }
 
   onMount(async () => {
-    await refreshMeta();
-    await search(true);
+    await Promise.all([refreshMeta(), search(true)]);
     // La journalisation couvre aussi le salon textuel des salons vocaux.
     const channelsData = await fetchDiscordChannels().catch(() => null);
     if (channelsData) {
@@ -611,6 +633,8 @@
           <div class="flex items-center justify-center py-16">
             <div class="animate-spin w-6 h-6 border-2 border-primary border-t-transparent rounded-full"></div>
           </div>
+        {:else if searchFailed}
+          <LoadError onRetry={() => search(true)} />
         {:else if messages.length === 0}
           <EmptyState
             icon="message"
@@ -685,7 +709,7 @@
 
           {#if hasMore}
             <div class="flex justify-center">
-              <Button onclick={loadMore} loading={loadingMore}>{m.ms_load_more()}</Button>
+              <Button onclick={() => search(false)} loading={loadingMore}>{m.ms_load_more()}</Button>
             </div>
           {/if}
         {/if}

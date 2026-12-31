@@ -9,6 +9,7 @@
   import { toast } from '../lib/stores/toast.svelte';
   import { dashboardStore } from '../lib/stores/dashboard.svelte';
   import ModulePage from '../lib/components/ModulePage.svelte';
+  import LoadError from '../lib/components/LoadError.svelte';
   import FormInput from '../lib/components/FormInput.svelte';
   import SearchableSelect from '../lib/components/SearchableSelect.svelte';
   import { channelDisplayName } from '../lib/channelUtils';
@@ -36,6 +37,8 @@
   });
 
   let loading = $state(true);
+  /** Lue au moins une fois : sans cela, une panne se lisait « il n'y a rien ». */
+  let followsLoaded = $state(false);
   let saving = $state(false);
   /** Brouillon d'un suivi : chaque réseau n'en renseigne qu'une partie. */
   type Follow = {
@@ -188,6 +191,7 @@
           github: withMentionKey(res.github),
           huggingface: withMentionKey(res.huggingface),
         };
+        followsLoaded = true;
       }
     } catch (e) {
       console.error('Failed to load social follows:', e);
@@ -302,6 +306,8 @@
           <div class="h-16 rounded-xl bg-surface-container-low/30 border border-outline-variant/10 animate-pulse"></div>
         {/each}
       </div>
+    {:else if !followsLoaded}
+      <LoadError onRetry={loadData} />
     {:else if list.length === 0}
       <EmptyState
         icon="share-2"

@@ -15,6 +15,7 @@
   import { confirmDialog } from '../../stores/confirmDialog.svelte';
   import { dashboardFetch, deleteTranscript, type TranscriptSummary } from '../../api';
   import { errorMessage } from '@kotbo/shared';
+  import { appendPage } from '../../pagedList';
   import Papicon from '../Papicon.svelte';
   import Button from '../ui/Button.svelte';
   import Callout from '../ui/Callout.svelte';
@@ -75,7 +76,7 @@
       const data = await res.json();
       if (seq !== loadSeq) return;
       const incoming: TranscriptSummary[] = data.transcripts || [];
-      transcripts = reset ? incoming : [...transcripts, ...incoming];
+      transcripts = reset ? incoming : appendPage(transcripts, incoming);
       hasMore = incoming.length === PAGE_SIZE;
     } catch (err) {
       if (seq === loadSeq) error = errorMessage(err) || m.common_error_occurred();

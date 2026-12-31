@@ -15,6 +15,7 @@
   } from '../lib/api/dailyQuestions';
   import { confirmDialog } from '../lib/stores/confirmDialog.svelte';
   import ModulePage from '../lib/components/ModulePage.svelte';
+  import LoadError from '../lib/components/LoadError.svelte';
   import EmptyState from '../lib/components/EmptyState.svelte';
   import Skeleton from '../lib/components/Skeleton.svelte';
   import Modal from '../lib/components/Modal.svelte';
@@ -24,6 +25,8 @@
   import { m, dateLocale } from '../lib/i18n';
 
   let loading = $state(true);
+  /** Lue au moins une fois : sans cela, une panne se lisait « il n'y a rien ». */
+  let seriesLoaded = $state(false);
   let saving = $state(false);
   let series = $state<DailyQuestionSeries[]>([]);
   let channels = $state<Array<{ id: string; name: string }>>([]);
@@ -31,6 +34,8 @@
   let seriesOpen = $state(false);
   let editingId = $state<string | null>(null);
   let form = $state<DailyQuestionSeriesSettings>(blank());
+  /** Date affichée à l'ouverture d'une série existante, vide pour une nouvelle. */
+  let openedNextRunAt = '';
 
   let questionFor = $state<string | null>(null);
   let prompt = $state('');
@@ -51,8 +56,14 @@
   }
 
   async function load() {
+    // Relu après chaque action : la liste affichée ne doit pas clignoter.
+    loading = !seriesLoaded;
     const data = await fetchDailyQuestions().catch(() => null);
-    series = data?.series ?? [];
+    // Une relecture ratée garde la liste déjà affichée.
+    if (data) {
+      series = data.series ?? [];
+      seriesLoaded = true;
+    }
     loading = false;
   }
 
@@ -84,12 +95,16 @@
     } else {
       form = blank();
     }
+    openedNextRunAt = item ? form.nextRunAt : '';
     seriesOpen = true;
   }
 
   async function submitSeries(event: SubmitEvent) {
     event.preventDefault();
-    const payload = { ...form, nextRunAt: new Date(form.nextRunAt).toISOString() };
+    const { nextRunAt, ...settings } = form;
+    // Renvoyée telle quelle, la date d'une page ouverte depuis hier serait passée :
+    // le bot republierait une question dans la minute.
+    const payload = nextRunAt === openedNextRunAt ? settings : { ...settings, nextRunAt: new Date(nextRunAt).toISOString() };
     if (await run(() => saveDailyQuestionSeries(editingId, payload))) seriesOpen = false;
   }
 
@@ -149,6 +164,8 @@
 
   {#if loading}
     <Skeleton />
+  {:else if !seriesLoaded}
+    <LoadError onRetry={load} />
   {:else if series.length === 0}
     <EmptyState title={m.qotd_empty_title()} description={m.qotd_empty_hint()} actionLabel={m.qotd_new_series()} onAction={() => openSeries(null)} />
   {:else}

@@ -8,7 +8,6 @@
    * L'editeur suit l'ordre des decisions : ce qu'on dit (les etapes), a qui
    * (l'audience), et comment on saura si ca a marche (le code d'invitation).
    */
-  import { onMount } from 'svelte';
   import { authStore } from '../lib/stores/auth.svelte';
   import { dashboardStore } from '../lib/stores/dashboard.svelte';
   import { toast } from '../lib/stores/toast.svelte';
@@ -23,6 +22,7 @@
     previewCampaignAudience,
   } from '../lib/api';
   import ModulePage from '../lib/components/ModulePage.svelte';
+  import { offsetParts } from '../lib/campaignOffset';
   import SectionCard from '../lib/components/SectionCard.svelte';
   import EmptyState from '../lib/components/EmptyState.svelte';
   import RefreshButton from '../lib/components/RefreshButton.svelte';
@@ -115,8 +115,12 @@
   /** Rend lisible un décalage exprimé en minutes. */
   function offsetLabel(minutes: number): string {
     if (minutes === 0) return m.camp_day_zero();
-    const abs = Math.abs(minutes);
-    const unit = abs >= 1440 ? m.camp_unit_days({ count: Math.round(abs / 1440) }) : abs >= 60 ? m.camp_unit_hours({ count: Math.round(abs / 60) }) : m.camp_unit_minutes({ count: abs });
+    const parts = offsetParts(minutes);
+    const unit = [
+      parts.days && m.camp_unit_days({ count: parts.days }),
+      parts.hours && m.camp_unit_hours({ count: parts.hours }),
+      parts.minutes && m.camp_unit_minutes({ count: parts.minutes }),
+    ].filter(Boolean).join(' ');
     return minutes < 0 ? m.camp_offset_before({ unit }) : m.camp_offset_after({ unit });
   }
 
@@ -268,8 +272,6 @@
     }
   }
 
-  onMount(load);
-
   $effect(() => {
     const guildId = authStore.selectedGuildId;
     if (guildId) void load();
@@ -383,7 +385,7 @@
                 <ActionButton variant="neutral" size="sm" icon="pencil" label={m.camp_edit()} onclick={() => openEdit(campaign)} />
               {:else if campaign.status === 'SCHEDULED' || campaign.status === 'RUNNING'}
                 <ActionButton variant="warning" size="sm" icon="pause" label={m.camp_cancel_campaign()} onclick={() => changeStatus(campaign, 'CANCELLED')} />
-              {:else if campaign.status === 'CANCELLED'}
+              {:else if campaign.status === 'CANCELLED' && stepsSent(campaign) === 0}
                 <ActionButton variant="neutral" size="sm" icon="rotate-ccw" label={m.camp_back_to_draft()} onclick={() => changeStatus(campaign, 'DRAFT')} />
               {/if}
               <ActionButton variant="danger" size="sm" icon="trash" label={m.common_delete()} onclick={() => remove(campaign)} />

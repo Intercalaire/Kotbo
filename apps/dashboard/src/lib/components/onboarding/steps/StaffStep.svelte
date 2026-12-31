@@ -140,7 +140,7 @@
     if (onboardingData.busy) return;
     onboardingData.busy = true;
     try {
-      await updateGlobalSettings({
+      const saved = await updateGlobalSettings({
         // Le premier retenu fait reference : c'est celui auquel les permissions
         // par defaut se rattachent. L'ordre affiche est celui de la hierarchie
         // Discord, donc le plus haut role coche l'emporte - ce qui est bien ce
@@ -149,6 +149,7 @@
         baseStaffRoleId: selection[0] ?? null,
         sanctionAlertChannelId: alertChannelId || null,
       });
+      if (!saved) return;
       wizard.answer({ staffRoleIds: selection, staffAlertChannelId: alertChannelId });
       celebrateStep();
       wizard.complete('staff');

@@ -38,6 +38,7 @@
   import SearchableSelect from '../lib/components/SearchableSelect.svelte';
   import Skeleton from '../lib/components/Skeleton.svelte';
   import LoadingHint from '../lib/components/LoadingHint.svelte';
+  import LoadError from '../lib/components/LoadError.svelte';
   import ActionButton from '../lib/components/ActionButton.svelte';
   import EmojiPicker from '../lib/components/EmojiPicker.svelte';
   import WelcomeExperiments from '../lib/components/welcome/WelcomeExperiments.svelte';
@@ -59,7 +60,9 @@
 
   const actionState = createAsyncActionState();
   const rescanState = createAsyncActionState();
-  let loading = $state(false);
+  let loading = $state(true);
+  /** Lue au moins une fois : avant, le formulaire ne porte que des valeurs d'usine. */
+  let configLoaded = $state(false);
 
   /**
    * Passe tous les membres en revue. Sans ça, activer un auto-rôle ne produit
@@ -240,7 +243,7 @@
     unsavedChanges.release('announcement');
   });
 
-  onMount(async () => {
+  async function loadConfig() {
     loading = true;
     try {
       await dashboardStore.refresh();
@@ -279,13 +282,16 @@
         };
         config = loaded;
         savedConfig = { ...loaded };
+        configLoaded = true;
       }
     } catch (err) {
       console.error(err);
     } finally {
       loading = false;
     }
-  });
+  }
+
+  onMount(loadConfig);
 
   async function handleSave(): Promise<boolean> {
     if (!canManageSettings) return false;
@@ -475,7 +481,8 @@
   });
 
   const threadActionState = createAsyncActionState();
-  let threadLoading = $state(false);
+  let threadLoading = $state(true);
+  let threadLoaded = $state(false);
   let localIdCounter = 0;
   function nextLocalId(prefix: string) {
     localIdCounter += 1;
@@ -617,7 +624,7 @@
     unsavedChanges.release('announcement-thread');
   });
 
-  onMount(async () => {
+  async function loadThread() {
     threadLoading = true;
     try {
       const res = await fetchWelcomeThreadConfig();
@@ -634,13 +641,16 @@
         const mappedPages = mapThreadPages(res.config.pages);
         threadPages = mappedPages;
         savedThreadPages = mappedPages.map((p) => ({ ...p }));
+        threadLoaded = true;
       }
     } catch (err) {
       console.error(err);
     } finally {
       threadLoading = false;
     }
-  });
+  }
+
+  onMount(loadThread);
 
   async function saveThreadConfig(): Promise<boolean> {
     if (!canManageSettings) return false;
@@ -832,6 +842,8 @@
     <div class="flex justify-center mt-4">
       <LoadingHint context="config" />
     </div>
+  {:else if !configLoaded}
+    <LoadError onRetry={loadConfig} />
   {:else}
     <Tabs
       label={m.announcements_page_title()}
@@ -1402,6 +1414,8 @@
             <Skeleton height="220px" radius="1.5rem" />
             <Skeleton height="300px" radius="1.5rem" />
           </div>
+        {:else if !threadLoaded}
+          <LoadError onRetry={loadThread} />
         {:else}
           <div class="space-y-8 max-w-4xl animate-in fade-in duration-300">
             <InlineFeedback state={threadActionState} />

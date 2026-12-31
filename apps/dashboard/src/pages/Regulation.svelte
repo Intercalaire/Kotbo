@@ -343,8 +343,7 @@
       channelId,
       channelId ? m.regulation_channel_updated() : m.regulation_channel_removed(),
     );
-    if (ok && featureConfig) {
-      await updateFeatureConfiguration('regulation', { channelId });
+    if (ok && featureConfig && (await updateFeatureConfiguration('regulation', { channelId }))) {
       featureConfig.channelId = channelId;
     }
     if (ok) guildState.regulationChannelId = channelId ?? '';

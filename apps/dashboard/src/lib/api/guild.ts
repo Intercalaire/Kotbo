@@ -239,11 +239,12 @@ export async function translateText(text, targetLang = 'fr') {
   }
 }
 
-export async function updateGlobalSettings(settings, guildId = authStore.selectedGuildId) {
+export async function updateGlobalSettings(settings, guildId = authStore.selectedGuildId, options: { silent?: boolean } = {}) {
   return dashboardMutation('/settings', {
     method: 'PATCH',
     payload: settings,
     guildId,
+    silent: options.silent,
     errorContext: 'API Error (Global Settings):'
   });
 }

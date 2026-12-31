@@ -106,7 +106,7 @@
   async function remove(rule: EmojiBanRule) {
     busy = rule.id;
     try {
-      await deleteEmojiBan(rule.id);
+      if (!(await deleteEmojiBan(rule.id))) return;
       rules = rules.filter((r) => r.id !== rule.id);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : m.eb_err_save());

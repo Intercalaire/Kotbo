@@ -303,6 +303,8 @@
   let deliveries = $state<DeliverySummary[]>([]);
   let nextCursor = $state<string | null>(null);
   let deliveriesLoading = $state(false);
+  /** Seule la dernière demande a le droit d'écrire la liste. */
+  let deliveriesRequest = 0;
 
   const statusOptions: FilterOption<StatusFilter>[] = $derived([
     { value: 'all', label: m.owh_filter_all() },
@@ -313,20 +315,23 @@
 
   async function loadDeliveries(reset: boolean) {
     if (!selectedId) return;
+    const request = ++deliveriesRequest;
     deliveriesLoading = true;
     try {
       const res = await fetchWebhookDeliveries(selectedId, {
         status: statusFilter === 'all' ? null : statusFilter,
         cursor: reset ? null : nextCursor,
       });
+      // Filtre ou webhook changé entre-temps : ces envois sont ceux d'avant.
+      if (request !== deliveriesRequest) return;
       if (res) {
         deliveries = reset ? res.deliveries : [...deliveries, ...res.deliveries];
         nextCursor = res.nextCursor;
       }
     } catch {
-      toast.error(m.owh_deliveries_error());
+      if (request === deliveriesRequest) toast.error(m.owh_deliveries_error());
     } finally {
-      deliveriesLoading = false;
+      if (request === deliveriesRequest) deliveriesLoading = false;
     }
   }
 

@@ -21,6 +21,7 @@
   import SearchableSelect from '../lib/components/SearchableSelect.svelte';
   import Skeleton from '../lib/components/Skeleton.svelte';
   import LoadingHint from '../lib/components/LoadingHint.svelte';
+  import LoadError from '../lib/components/LoadError.svelte';
   import ModulePage from '../lib/components/ModulePage.svelte';
   import ToggleSwitch from '../lib/components/ToggleSwitch.svelte';
   import SimpleModeToggle from '../lib/components/SimpleModeToggle.svelte';
@@ -82,7 +83,7 @@
   } from '@kotbo/shared';
 
   const actionState = createAsyncActionState();
-  let loading = $state(false);
+  let loading = $state(true);
 
   /**
    * Délais proposés pour la suppression du message d'un drop terminé.
@@ -857,7 +858,7 @@
 {#snippet statusPanel()}
   {#if loading}
     <Skeleton height="160px" />
-  {:else}
+  {:else if dropsLoaded}
   {#if !globalSettings.dropsEnabled}
     <p class="text-xs text-warning">{m.drop_paused_title()}</p>
   {/if}
@@ -1035,6 +1036,8 @@
         <div class="flex justify-center mt-4">
           <LoadingHint context="config" />
         </div>
+      {:else if !dropsLoaded}
+        <LoadError onRetry={() => refreshData()} />
       {:else if activeTab === 'global'}
         <div class="space-y-6" transition:fade={{ duration: 150 }}>
           <section class="bg-surface-container-low/40 border border-outline-variant/30 p-6 rounded-xl space-y-6">

@@ -25,6 +25,7 @@
   import SearchableSelect from '../lib/components/SearchableSelect.svelte';
   import MemberSearchSelect from '../lib/components/MemberSearchSelect.svelte';
   import Skeleton from '../lib/components/Skeleton.svelte';
+  import LoadError from '../lib/components/LoadError.svelte';
   import SimpleModeToggle from '../lib/components/SimpleModeToggle.svelte';
   import SimpleModeNotice from '../lib/components/SimpleModeNotice.svelte';
   import LevelingPresetPicker from '../lib/components/LevelingPresetPicker.svelte';
@@ -86,7 +87,7 @@
   }
   const rewardAction = createAsyncActionState();
   const createChannelAction = createAsyncActionState();
-  let loading = $state(false);
+  let loading = $state(true);
   // 'config' a disparu au profit d'onglets thematiques. Il n'est pas conserve
   // comme alias : `resolveTabFromUrl` renvoie l'onglet par defaut pour tout
   // segment inconnu, donc les anciens liens /leveling/config atterrissent sur
@@ -322,7 +323,7 @@
     pendingIgnoreRoleId = null;
   });
 
-  onMount(async () => {
+  async function loadLeveling() {
     loading = true;
     try {
       await dashboardStore.refresh();
@@ -391,7 +392,9 @@
     } finally {
       loading = false;
     }
-  });
+  }
+
+  onMount(loadLeveling);
 
   async function handleCreateLevelUpChannel() {
     if (!canManageSettings) return;
@@ -1188,6 +1191,8 @@
       <Skeleton height="350px" radius="2.5rem" />
       <Skeleton height="250px" radius="2.5rem" />
     </div>
+  {:else if !levelingLoaded}
+    <LoadError onRetry={loadLeveling} />
   {:else if activeTab === 'accueil'}
     <div class="space-y-8">
       <LevelingPresetPicker

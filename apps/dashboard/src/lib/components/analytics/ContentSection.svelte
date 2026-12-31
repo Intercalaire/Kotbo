@@ -64,7 +64,7 @@
     banBusy = `${kind}:${key}`;
     try {
       if (existing) {
-        await deleteEmojiBan(existing.id);
+        if (!(await deleteEmojiBan(existing.id))) return;
         bans = (bans ?? []).filter((r) => r.id !== existing.id);
       } else {
         const res = await saveEmojiBan({ kind, key, name, iconUrl, action: 'DELETE' });

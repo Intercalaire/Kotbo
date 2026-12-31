@@ -10,6 +10,7 @@
   import { dashboardStore } from '../lib/stores/dashboard.svelte';
   import { authStore } from '../lib/stores/auth.svelte';
   import ModulePage from '../lib/components/ModulePage.svelte';
+  import { isDormantInvite } from '../lib/invitationActivity';
   import RefreshButton from '../lib/components/RefreshButton.svelte';
   import ActionButton from '../lib/components/ActionButton.svelte';
   import Papicon from '../lib/components/Papicon.svelte';
@@ -156,6 +157,7 @@
     });
   });
 
+  const TOP_INVITERS = 6;
   const topInviters = $derived.by(() => {
     return [...inviterUsage]
       .map((entry) => ({
@@ -167,7 +169,7 @@
         lastJoinedAt: entry._max?.joinedAt ?? null,
       }))
       .sort((a, b) => b.joinedCount - a.joinedCount)
-      .slice(0, 6);
+      .slice(0, TOP_INVITERS);
   });
 
   const sourceStats = $derived.by(() => {
@@ -204,7 +206,7 @@
   const tabCounts = $derived<Record<Tab, number>>({
     invites: totalInvites,
     sources: sourceStats.length,
-    top: topInviters.length,
+    top: inviterUsage.length,
     suspensions: suspendedInviters.length,
   });
   const totalJoins = $derived(summary.totalJoined || 0);
@@ -313,12 +315,6 @@
       case 'deleted': return 'bg-error/10 text-on-error-container';
       case 'expired': return 'bg-slate-500/10 text-on-surface-variant';
     }
-  }
-
-  function isDormant(invite: InviteWithStats) {
-    if (!invite.lastJoinedAt) return true;
-    const diff = Date.now() - new Date(invite.lastJoinedAt).getTime();
-    return diff > 30 * 24 * 60 * 60 * 1000;
   }
 
   async function toggleSuspend(invite: Invite) {
@@ -761,7 +757,7 @@
                         {#if invite.inviterSuspended}
                           <span class="px-2 py-0.5 rounded-full text-2xs font-semibold bg-error/10 text-on-error-container">{m.iv_inviter_suspended_badge()}</span>
                         {/if}
-                        {#if isDormant(invite)}
+                        {#if isDormantInvite(invite)}
                           <span class="px-2 py-0.5 rounded-full text-2xs font-semibold bg-slate-500/10 text-on-surface-variant">{m.iv_dormant()}</span>
                         {/if}
                       </div>

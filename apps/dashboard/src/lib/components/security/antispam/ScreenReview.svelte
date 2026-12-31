@@ -48,7 +48,7 @@
     if (decidingId) return;
     decidingId = sample.id;
     try {
-      await decideSpamSample(sample.id, truePositive, authStore.selectedGuildId);
+      if (!(await decideSpamSample(sample.id, truePositive, authStore.selectedGuildId))) return;
       samples = samples.filter((s) => s.id !== sample.id);
       toast.success(truePositive ? m.asp_marked_true_positive() : m.asp_marked_false_positive());
       ondecided();

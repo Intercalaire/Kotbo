@@ -749,8 +749,7 @@ class StaffStore {
     if (!this.guildId) return;
     if (!(await confirmDialog.danger(m.sm_confirm_remove_member_hierarchy_title(), '', m.sm_confirm_remove_btn()))) return;
     try {
-      await removeMemberHierarchyGrade(userId, hierarchyId, this.guildId);
-      await this.refreshMembers();
+      if (await removeMemberHierarchyGrade(userId, hierarchyId, this.guildId)) await this.refreshMembers();
     } catch (err) {
       toast.error(errorMessage(err) || m.sm_err_remove());
     }
@@ -1055,7 +1054,7 @@ class StaffStore {
     if (!this.guildId) return;
     if (!(await confirmDialog.danger(m.sm_confirm_delete_hierarchy_title(), m.sm_confirm_delete_hierarchy_desc(), undefined, this.hierarchyImpacts(hierarchy)))) return;
     try {
-      await deleteStaffHierarchy(hierarchy.id, this.guildId);
+      if (!(await deleteStaffHierarchy(hierarchy.id, this.guildId))) return;
       await Promise.all([this.loadHierarchies(true), this.loadSchema(true), this.loadRoles(true)]);
     } catch {
       toast.error(m.sm_err_delete_generic());

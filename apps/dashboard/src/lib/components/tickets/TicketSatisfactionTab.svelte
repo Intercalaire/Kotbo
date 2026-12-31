@@ -9,6 +9,7 @@
   import { focusSearchOnShortcut } from '../../searchShortcut';
   import { m, dateLocale } from '../../i18n';
   import { toast } from '../../stores/toast.svelte';
+  import { appendPage } from '../../pagedList';
   import { deleteSatisfactionReview, fetchSatisfactionData, fetchSatisfactionReviews, fetchSatisfactionTrend, requestSatisfactionReviewDeletion } from '../../api';
   import { dashboardStore } from '../../stores/dashboard.svelte';
   import { confirmDialog } from '../../stores/confirmDialog.svelte';
@@ -148,6 +149,7 @@
   let sort = $state<Sort>('newest');
 
   let reviews = $state<Review[]>([]);
+  const reviewKey = (review: Review) => review.ticketId + review.userId + review.createdAt;
   let total = $state(0);
   let hasMore = $state(false);
   let feedLoading = $state(false);
@@ -173,7 +175,7 @@
     try {
       const page = await fetchSatisfactionReviews({ ...filters(), limit: PAGE_SIZE, offset: append ? reviews.length : 0 });
       if (seq !== feedSeq) return;
-      reviews = append ? [...reviews, ...(page.reviews ?? [])] : (page.reviews ?? []);
+      reviews = append ? appendPage(reviews, page.reviews ?? [], reviewKey) : (page.reviews ?? []);
       total = page.total ?? 0;
       hasMore = page.hasMore === true;
     } catch {
@@ -295,7 +297,7 @@
 
 {#snippet reviewRows()}
   <ul>
-    {#each reviews as review (review.ticketId + review.userId + review.createdAt)}
+    {#each reviews as review (reviewKey(review))}
       {@const name = personName(review.user, review.userId)}
       <li class="sat-review">
         <span class="sat-score" style="color: {ratingColor(review.rating)}" title={ratingLabels[review.rating]}>{review.rating}</span>

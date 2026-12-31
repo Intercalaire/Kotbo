@@ -148,7 +148,7 @@
     if (!ok) return;
     busy = list.id;
     try {
-      await deleteVisionList(list.id, authStore.selectedGuildId);
+      if (!(await deleteVisionList(list.id, authStore.selectedGuildId))) return;
       if (overview) overview.lists = overview.lists.filter((l) => l.id !== list.id);
       if (openedList === list.id) openedList = undefined;
       toast.success(m.vis_list_deleted());
@@ -203,8 +203,7 @@
     const status = image.status === 'BLOCKED' ? 'ALLOWED' : 'BLOCKED';
     busy = image.id;
     try {
-      await setVisionImageStatus(image.id, status, authStore.selectedGuildId);
-      image.status = status;
+      if (await setVisionImageStatus(image.id, status, authStore.selectedGuildId)) image.status = status;
     } finally {
       busy = null;
     }
@@ -213,7 +212,7 @@
   async function removeImage(image: VisionImage) {
     busy = image.id;
     try {
-      await deleteVisionImage(image.id, authStore.selectedGuildId);
+      if (!(await deleteVisionImage(image.id, authStore.selectedGuildId))) return;
       images = images.filter((i) => i.id !== image.id);
     } finally {
       busy = null;

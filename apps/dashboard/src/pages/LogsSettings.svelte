@@ -108,12 +108,10 @@
     try {
       const ok = await updateGlobalSettings({ logChannelId: channelId });
       if (!ok) throw new Error('save');
-      if (logsConfig) {
-        await updateFeatureConfiguration('logs', { channelId });
-        logsConfig.channelId = channelId;
-      }
+      const configSaved = !logsConfig || (await updateFeatureConfiguration('logs', { channelId }));
+      if (logsConfig && configSaved) logsConfig.channelId = channelId;
       await dashboardStore.refresh();
-      toast.success(m.lg_log_channel_updated());
+      if (configSaved) toast.success(m.lg_log_channel_updated());
     } catch (err) {
       toast.error((err as { userMessage?: string })?.userMessage ?? m.sc_api_error());
       defaultChannelId = dashboardStore.state.logChannelId || '';

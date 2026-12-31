@@ -14,6 +14,7 @@
   import { unsavedChanges } from '../lib/stores/unsavedChanges.svelte';
   import { subscribeRealtime } from '../lib/stores/realtime.svelte';
   import { dashboardFetch } from '../lib/api';
+  import { appendPage } from '../lib/pagedList';
   import ModulePage from '../lib/components/ModulePage.svelte';
   import Menu, { type MenuItem } from '../lib/components/ui/Menu.svelte';
   import Papicon from '../lib/components/Papicon.svelte';
@@ -228,7 +229,7 @@
       if (!res.ok) throw new Error(m.e1_tickets_err_load_system());
       const data = await res.json();
       const incomingTickets = data.tickets || [];
-      tickets = reset ? incomingTickets : [...tickets, ...incomingTickets];
+      tickets = reset ? incomingTickets : appendPage(tickets, incomingTickets);
       ticketsHasMore = data.pagination?.hasMore === true;
       ticketsOffset = data.pagination?.nextOffset ?? ticketsOffset;
       if (data.views) viewCounts = data.views;

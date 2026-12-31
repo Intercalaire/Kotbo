@@ -312,8 +312,10 @@
             await wordAction.run(async () => {
               const res = await addBannedWord(entry.word, entry.category);
               if (!res?.id) throw new Error(m.nm_error_undo());
+              // L'ajout crée un mot actif : un mot en pause se remettait à bloquer des pseudos.
+              const enabled = entry.enabled || !(await toggleBannedWord(res.id, false));
               if (!customWords.some((w) => w.word === entry.word)) {
-                customWords = [...customWords, { id: res.id, word: entry.word, category: entry.category, enabled: true, guildId: null }];
+                customWords = [...customWords, { id: res.id, word: entry.word, category: entry.category, enabled, guildId: null }];
               }
               return true;
             }, { successMessage: m.nm_word_restored({ word: entry.word }) });

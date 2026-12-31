@@ -71,7 +71,9 @@ export function createMessageLogsRouter(client: Client) {
       const [rows, counted] = await Promise.all([
         prisma.messageLog.findMany({
           where,
-          orderBy: { createdAt: order },
+          // L'identifiant départage deux messages de la même milliseconde : sans
+          // lui, l'un des deux pouvait revenir sur la page suivante.
+          orderBy: [{ createdAt: order }, { id: order }],
           skip: offset,
           take: limit + 1,
         }),

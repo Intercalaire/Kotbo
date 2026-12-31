@@ -203,7 +203,8 @@
     try {
       data = await fetchSeasonsData();
     } catch {
-      data = null;
+      // Rafraîchissement de fond raté : ce qui est affiché reste valable.
+      if (!quiet) data = null;
     } finally {
       loading = false;
     }
@@ -312,9 +313,9 @@
 </script>
 
 {#snippet statusPanel()}
-  {#if loading || !data}
+  {#if loading}
     <Skeleton height="160px" />
-  {:else}
+  {:else if data}
     <dl class="space-y-2 text-sm">
       <div class="flex items-center justify-between gap-3">
         <dt class="text-on-surface-variant shrink-0">{m.sea_status_current()}</dt>

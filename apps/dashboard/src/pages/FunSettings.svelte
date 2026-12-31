@@ -14,6 +14,7 @@
   import SearchableSelect from '../lib/components/SearchableSelect.svelte';
   import Skeleton from '../lib/components/Skeleton.svelte';
   import LoadingHint from '../lib/components/LoadingHint.svelte';
+  import LoadError from '../lib/components/LoadError.svelte';
   import ModulePage from '../lib/components/ModulePage.svelte';
   import ToggleSwitch from '../lib/components/ToggleSwitch.svelte';
   import MemberName from '../lib/components/MemberName.svelte';
@@ -33,7 +34,9 @@
   } from '../lib/api';
 
   const actionState = createAsyncActionState();
-  let loading = $state(false);
+  let loading = $state(true);
+  /** Lue au moins une fois : avant, le formulaire ne porte que des valeurs d'usine. */
+  let configLoaded = $state(false);
 
   const canManageSettings = $derived(
     !!dashboardStore.state.featureAccess?.fun?.canConfigure
@@ -148,7 +151,7 @@
     };
   }
 
-  onMount(async () => {
+  async function loadConfig() {
     loading = true;
     try {
       await dashboardStore.refresh();
@@ -157,6 +160,7 @@
         const loaded = mapConfig(res.config);
         config = loaded;
         savedConfig = { ...loaded };
+        configLoaded = true;
       }
       if (res && res.gameState) {
         gameState = mapGameState(res.gameState);
@@ -167,7 +171,9 @@
     } finally {
       loading = false;
     }
-  });
+  }
+
+  onMount(loadConfig);
 
   async function handleSave(): Promise<boolean> {
     if (!canManageSettings) return false;
@@ -367,7 +373,7 @@
 {#snippet statusPanel()}
   {#if loading}
     <Skeleton height="160px" />
-  {:else}
+  {:else if configLoaded}
     <dl class="space-y-2 text-sm">
       {#each FUN_GAMES as game (game.id)}
         <div class="flex items-center justify-between gap-3">
@@ -436,6 +442,8 @@
         <div class="flex justify-center mt-4">
           <LoadingHint context="config" />
         </div>
+      {:else if !configLoaded}
+        <LoadError onRetry={loadConfig} />
       {:else if activeTab === 'overview'}
         <div class="space-y-6">
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">

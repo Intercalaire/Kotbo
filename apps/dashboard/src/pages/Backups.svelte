@@ -5,6 +5,7 @@
   import { authStore } from '../lib/stores/auth.svelte';
   import { toast } from '../lib/stores/toast.svelte';
   import ModulePage from '../lib/components/ModulePage.svelte';
+  import LoadError from '../lib/components/LoadError.svelte';
   import { createAsyncActionState } from '../lib/asyncAction.svelte';
   import Papicon from '../lib/components/Papicon.svelte';
   import InlineFeedback from '../lib/components/InlineFeedback.svelte';
@@ -23,7 +24,9 @@
   const importAction = createAsyncActionState();
   const restoreAction = createAsyncActionState();
 
-  let loading = $state(false);
+  let loading = $state(true);
+  /** Lue au moins une fois : sans cela, une panne se lisait « il n'y a rien ». */
+  let backupsLoaded = $state(false);
   let tab = $state<'backups' | 'changes'>('backups');
   type Backup = {
     id: string;
@@ -90,6 +93,7 @@
     try {
       const data = await fetchBackups(authStore.selectedGuildId ?? '');
       backups = data || [];
+      backupsLoaded = true;
     } catch (error) {
       console.error('Impossible de charger les sauvegardes :', error);
     }
@@ -348,6 +352,8 @@
           <Skeleton height="100%" radius="1.5rem" />
         </div>
       {/each}
+    {:else if !backupsLoaded}
+      <div class="col-span-full"><LoadError onRetry={loadBackups} /></div>
     {:else if backups.length === 0 && !creatingBackup}
       <div class="col-span-full bg-surface-container-low/30 border border-outline-variant/10 rounded-xl p-12 flex flex-col items-center justify-center text-center space-y-4">
         <div class="w-16 h-16 bg-surface-container-high/40 rounded-full flex items-center justify-center text-on-surface-variant/40 border border-outline-variant/10">

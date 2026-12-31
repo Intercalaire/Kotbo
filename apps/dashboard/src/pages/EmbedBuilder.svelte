@@ -126,6 +126,9 @@
   let templateName = $state('');
   let selectedTemplateId = $state<string | null>(null);
 
+  /** Gardés dans le navigateur, dont la place est comptée. */
+  const MAX_TEMPLATES = 30;
+
   function templatesStorageKey() {
     const guildId = authStore.selectedGuildId || 'global';
     return `kotbo-embed-templates:${guildId}`;
@@ -146,6 +149,10 @@
 
   function saveCurrentAsTemplate() {
     if (!canManageSettings) return;
+    if (savedTemplates.length >= MAX_TEMPLATES) {
+      templateAction.setError(m.embed_builder_err_template_limit({ max: MAX_TEMPLATES }));
+      return;
+    }
     const name = templateName.trim() || m.embed_builder_default_template_name({ date: new Date().toLocaleDateString(dateLocale()) });
     const entry: SavedEmbedTemplate = {
       id: crypto.randomUUID(),
@@ -157,7 +164,7 @@
       targetChannelId: targetChannelId || undefined,
       targetMessageId: targetMessageId.trim() || undefined,
     };
-    savedTemplates = [entry, ...savedTemplates].slice(0, 30);
+    savedTemplates = [entry, ...savedTemplates];
     templateName = '';
     persistTemplates();
     templateAction.setMessage(m.embed_builder_template_saved_toast({ name }));

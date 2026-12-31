@@ -67,7 +67,8 @@
     // de messages, le salon de publication avec les reglages de la guilde.
     void saveInBackground('logs', async () => {
       await updateMessageLogConfig({ enabled: true, retentionDays });
-      await updateGlobalSettings({ logChannelId });
+      // L'échec doit remonter : c'est lui qui propose de réessayer.
+      if (!(await updateGlobalSettings({ logChannelId }, undefined, { silent: true }))) throw new Error(m.onb_logs_save_failed());
     }, m.onb_logs_save_failed());
     celebrateStep();
     wizard.next();

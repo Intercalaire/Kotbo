@@ -4,6 +4,7 @@
   import { toDateTimeLocal } from '../lib/sanctions/formatters';
   import { dashboardStore } from '../lib/stores/dashboard.svelte';
   import { toast } from '../lib/stores/toast.svelte';
+  import { confirmDialog } from '../lib/stores/confirmDialog.svelte';
   import ModulePage from '../lib/components/ModulePage.svelte';
   import Papicon from '../lib/components/Papicon.svelte';
   import EmptyState from '../lib/components/EmptyState.svelte';
@@ -112,15 +113,28 @@
     { label: m.eco_quest_group_sea(), items: ['ARCHIPELAGO_CELLS', 'ARCHIPELAGO_ISLANDS', 'ARCHIPELAGO_KRAKEN_HITS', 'ARCHIPELAGO_FOES', 'ARCHIPELAGO_RAIDERS'] },
   ]);
 
-  const questTemplates = $derived([
+  /** Classes entières : Tailwind ne génère pas celles qu'on compose à la volée. */
+  const TEMPLATE_COLORS = {
+    primary: { card: 'border-l-primary hover:border-primary/40', icon: 'text-primary' },
+    success: { card: 'border-l-success hover:border-success/40', icon: 'text-success' },
+    pink: { card: 'border-l-pink-500 hover:border-pink-500/40', icon: 'text-pink-500' },
+    warning: { card: 'border-l-warning hover:border-warning/40', icon: 'text-warning' },
+  };
+
+  type QuestTemplate = {
+    name: string; objective: string; target: number; rewardCoins: number; levelXp: number;
+    preset: 'DAILY' | 'WEEKLY'; description: string; icon: string; color: keyof typeof TEMPLATE_COLORS;
+  };
+
+  const questTemplates: QuestTemplate[] = $derived([
     { name: m.que_tpl_chatter_name(), objective: 'SEND_MESSAGES', target: 50, rewardCoins: 100, levelXp: 50, preset: 'DAILY', description: m.que_tpl_chatter_desc(), icon: 'MessageSquare', color: 'primary' },
-    { name: m.que_tpl_vocalist_name(), objective: 'VOICE_MINUTES', target: 30, rewardCoins: 75, levelXp: 40, preset: 'DAILY', description: m.que_tpl_vocalist_desc(), icon: 'Mic', color: 'emerald-500' },
-    { name: m.que_tpl_reactor_name(), objective: 'REACT_MESSAGES', target: 20, rewardCoins: 50, levelXp: 25, preset: 'DAILY', description: m.que_tpl_reactor_desc(), icon: 'Heart', color: 'pink-500' },
-    { name: m.quz_tpl_giveaway_name(), objective: 'GIVEAWAYS_JOINED', target: 3, rewardCoins: 100, levelXp: 50, preset: 'WEEKLY', description: m.quz_tpl_giveaway_desc(), icon: 'Gift', color: 'amber-500' },
+    { name: m.que_tpl_vocalist_name(), objective: 'VOICE_MINUTES', target: 30, rewardCoins: 75, levelXp: 40, preset: 'DAILY', description: m.que_tpl_vocalist_desc(), icon: 'Mic', color: 'success' },
+    { name: m.que_tpl_reactor_name(), objective: 'REACT_MESSAGES', target: 20, rewardCoins: 50, levelXp: 25, preset: 'DAILY', description: m.que_tpl_reactor_desc(), icon: 'Heart', color: 'pink' },
+    { name: m.quz_tpl_giveaway_name(), objective: 'GIVEAWAYS_JOINED', target: 3, rewardCoins: 100, levelXp: 50, preset: 'WEEKLY', description: m.quz_tpl_giveaway_desc(), icon: 'Gift', color: 'warning' },
     { name: m.quz_tpl_level_name(), objective: 'LEVEL_REACHED', target: 10, rewardCoins: 200, levelXp: 0, preset: 'WEEKLY', description: m.quz_tpl_level_desc(), icon: 'TrendingUp', color: 'primary' },
-    { name: m.quz_tpl_streak_name(), objective: 'ACTIVE_STREAK', target: 7, rewardCoins: 250, levelXp: 100, preset: 'WEEKLY', description: m.quz_tpl_streak_desc(), icon: 'Flame', color: 'amber-500' },
-    { name: m.quz_tpl_invite_name(), objective: 'INVITES', target: 3, rewardCoins: 200, levelXp: 100, preset: 'WEEKLY', description: m.quz_tpl_invite_desc(), icon: 'Users', color: 'emerald-500' },
-    { name: m.quz_tpl_bonus_name(), objective: 'QUESTS_COMPLETED', target: 3, rewardCoins: 150, levelXp: 75, preset: 'DAILY', description: m.quz_tpl_bonus_desc(), icon: 'Star', color: 'pink-500' },
+    { name: m.quz_tpl_streak_name(), objective: 'ACTIVE_STREAK', target: 7, rewardCoins: 250, levelXp: 100, preset: 'WEEKLY', description: m.quz_tpl_streak_desc(), icon: 'Flame', color: 'warning' },
+    { name: m.quz_tpl_invite_name(), objective: 'INVITES', target: 3, rewardCoins: 200, levelXp: 100, preset: 'WEEKLY', description: m.quz_tpl_invite_desc(), icon: 'Users', color: 'success' },
+    { name: m.quz_tpl_bonus_name(), objective: 'QUESTS_COMPLETED', target: 3, rewardCoins: 150, levelXp: 75, preset: 'DAILY', description: m.quz_tpl_bonus_desc(), icon: 'Star', color: 'pink' },
   ]);
 
   const WEEKDAYS: Array<[number, () => string]> = [
@@ -139,7 +153,7 @@
 
   function selectTemplate(tpl: (typeof questTemplates)[number]) {
     form = { ...blankForm(), name: tpl.name, description: tpl.description, objective: tpl.objective, target: tpl.target,
-      preset: tpl.preset as 'DAILY' | 'WEEKLY', windowHours: presetHours(tpl.preset, 24), rewardCoins: tpl.rewardCoins, levelXp: tpl.levelXp };
+      preset: tpl.preset, windowHours: presetHours(tpl.preset, 24), rewardCoins: tpl.rewardCoins, levelXp: tpl.levelXp };
     showTemplates = false;
     showForm = true;
   }
@@ -180,6 +194,9 @@
     form.extras = [...form.extras, extra];
   }
 
+  /** Un champ numérique vidé vaut `null` : lu comme un nombre, il devenait minuit. */
+  const hasHour = (value: number | '' | null) => value !== '' && value !== null;
+
   function buildPayload() {
     const conditions: Record<string, unknown> = {};
     if (form.channelIds.length) conditions.channelIds = form.channelIds;
@@ -193,7 +210,7 @@
     if (form.requireLink) conditions.requireLink = true;
     if (form.requireMention) conditions.requireMention = true;
     if (form.weekdays.length) conditions.weekdays = form.weekdays;
-    if (form.hourFrom !== '' && form.hourTo !== '') { conditions.hourFrom = Number(form.hourFrom); conditions.hourTo = Number(form.hourTo); }
+    if (hasHour(form.hourFrom) && hasHour(form.hourTo)) { conditions.hourFrom = Number(form.hourFrom); conditions.hourTo = Number(form.hourTo); }
 
     const rewards: Array<Record<string, unknown>> = [];
     if (Number(form.levelXp) > 0) rewards.push({ type: 'LEVEL_XP', amount: Number(form.levelXp) });
@@ -247,8 +264,9 @@
     try { await updateQuest(quest.id, { enabled: !quest.enabled }); await load(); } catch { toast.error(m.que_update_error()); }
   }
 
-  async function handleDelete(questId: string) {
-    try { await deleteQuest(questId); await load(); } catch { toast.error(m.que_delete_error()); }
+  async function handleDelete(quest: Quest) {
+    if (!(await confirmDialog.danger(m.que_confirm_delete_title({ name: quest.name }), m.que_confirm_delete_desc()))) return;
+    if (await deleteQuest(quest.id)) await load();
   }
 
   function windowLabel(hours: number) {
@@ -294,10 +312,10 @@
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
       {#each questTemplates as tpl}
         <button
-          class="flex flex-col gap-3 bg-surface-container-high/20 border border-outline-variant/10 rounded-xl p-4 text-left transition-all hover:border-{tpl.color}/40 hover:bg-surface-container-high/40 hover:-translate-y-0.5 border-l-3 border-l-{tpl.color} cursor-pointer"
+          class="flex flex-col gap-3 bg-surface-container-high/20 border border-outline-variant/10 rounded-xl p-4 text-left transition-all {TEMPLATE_COLORS[tpl.color].card} hover:bg-surface-container-high/40 hover:-translate-y-0.5 border-l-3 cursor-pointer"
           onclick={() => selectTemplate(tpl)}
         >
-          <div class="text-{tpl.color}"><Papicon icon={tpl.icon} size={22} /></div>
+          <div class={TEMPLATE_COLORS[tpl.color].icon}><Papicon icon={tpl.icon} size={22} /></div>
           <div class="flex flex-col gap-0.5">
             <span class="font-semibold text-sm text-on-surface">{tpl.name}</span>
             <span class="text-xs text-on-surface-variant">{tpl.description}</span>
@@ -562,7 +580,7 @@
             {:else}
               <button class="px-4 py-2 bg-success/10 text-on-success-container rounded-xl text-xs font-bold hover:bg-success/20 transition-all" onclick={() => handleToggle(quest)}>{m.que_btn_enable()}</button>
             {/if}
-            <button class="px-4 py-2 bg-error/10 text-on-error-container rounded-xl text-xs font-bold hover:bg-error/20 transition-all" onclick={() => handleDelete(quest.id)}>{m.que_btn_delete()}</button>
+            <button class="px-4 py-2 bg-error/10 text-on-error-container rounded-xl text-xs font-bold hover:bg-error/20 transition-all" onclick={() => handleDelete(quest)}>{m.que_btn_delete()}</button>
           </div>
         </div>
       {/each}

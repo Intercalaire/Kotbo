@@ -18,6 +18,7 @@
   import type { Sanction } from '../lib/sanctions/filterSort';
   import { activeTemporary } from '../lib/sanctions/overview';
   import ModulePage from '../lib/components/ModulePage.svelte';
+  import LoadError from '../lib/components/LoadError.svelte';
   import Papicon from '../lib/components/Papicon.svelte';
   import { m, dateLocale } from '../lib/i18n';
 
@@ -80,6 +81,8 @@
   let pane = $state<'list' | 'conv' | 'info'>('list');
   let appeals = $state<Appeal[]>([]);
   let loading = $state(true);
+  /** Lue au moins une fois : sans cela, une panne se lisait « il n'y a rien ». */
+  let appealsLoaded = $state(false);
   let detail = $state<AppealDetail | null>(null);
 
   const appealNames = (d: AppealDetail) => [
@@ -182,7 +185,10 @@
     loading = true;
     try {
       const res = await dashboardFetch('/appeals');
-      if (res.ok) appeals = (await res.json()).appeals ?? [];
+      if (res.ok) {
+        appeals = (await res.json()).appeals ?? [];
+        appealsLoaded = true;
+      }
     } catch { /* ignore */ }
     loading = false;
   }
@@ -469,6 +475,9 @@
     <div class="flex justify-center py-16">
       <div class="w-10 h-10 rounded-full border-4 border-primary/20 border-t-primary animate-spin"></div>
     </div>
+
+  {:else if tab === 'inbox' && !appealsLoaded}
+    <LoadError onRetry={loadAppeals} />
 
   {:else if tab === 'inbox'}
     <div class="tk-shell" data-pane={pane}>
