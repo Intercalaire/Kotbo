@@ -125,6 +125,10 @@ export function createGeneralRouter(client: Client) {
           create: { id: guildId, timezone: requested },
         });
         await cache.invalidateGuild(guildId);
+        // Les tâches planifiées suivent l'heure du serveur : elles gardaient
+        // l'ancienne jusqu'au redémarrage du bot.
+        const { reloadGuildSchedulesAcrossShards } = await import('../../../services/system/scheduleService.js');
+        await reloadGuildSchedulesAcrossShards(client, guildId);
 
         return send(c, {
           timezone: requested,

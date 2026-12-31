@@ -15,7 +15,12 @@ const taches = new Map<string, Ligne>();
 const reponses = new Map<string, Record<string, unknown>>();
 let prochainId = 0;
 
+// Le serveur vit à l'heure de Montréal, le process du bot en UTC.
+let fuseau = 'America/Toronto';
+
 const fauxPrisma = {
+  // Lu à travers le vrai cache, comme en production : l'ancien fuseau y reste une minute.
+  guild: { findUnique: async () => ({ id: GUILD_ID, timezone: fuseau }) },
   // Journal des écritures du dashboard.
   dashboardAuditLog: { create: async () => ({}) },
   scheduledTask: {
@@ -24,8 +29,8 @@ const fauxPrisma = {
       taches.set(ligne.id, ligne);
       return { ...ligne };
     }),
-    findMany: mock(async ({ where }: { where: { enabled: boolean } }) =>
-      [...taches.values()].filter((ligne) => ligne.enabled === where.enabled).map((ligne) => ({ ...ligne }))),
+    findMany: mock(async ({ where }: { where: { enabled: boolean; guildId?: string } }) =>
+      [...taches.values()].filter((ligne) => ligne.enabled === where.enabled && (!where.guildId || ligne.guildId === where.guildId)).map((ligne) => ({ ...ligne }))),
     findFirst: mock(async ({ where }: { where: { id: string; guildId: string } }) => {
       const ligne = taches.get(where.id);
       return ligne && ligne.guildId === where.guildId ? { ...ligne } : null;
@@ -71,13 +76,13 @@ for (const suffixe of ['.ts', '.js']) {
 }
 
 /** Un cron planifié par le service, tel que node-cron l'aurait rendu ; `tick` joue une échéance. */
-type FauxCron = { expression: string; tick: () => Promise<void>; stop: ReturnType<typeof mock> };
+type FauxCron = { expression: string; timezone?: string; tick: () => Promise<void>; stop: ReturnType<typeof mock> };
 const crons: FauxCron[] = [];
 // Seul `schedule` est doublé : le vrai scheduleService planifie, sans minuterie.
 const fauxNodeCron = {
   validate: nodeCron.validate,
-  schedule: (expression: string, tick: () => Promise<void>) => {
-    const job: FauxCron = { expression, tick, stop: mock(() => undefined) };
+  schedule: (expression: string, tick: () => Promise<void>, options?: { timezone?: string }) => {
+    const job: FauxCron = { expression, timezone: options?.timezone, tick, stop: mock(() => undefined) };
     crons.push(job);
     return job;
   },
@@ -100,7 +105,8 @@ const { createSchedulesRouter } = await import('../../api/routes/dashboard/sched
 const { createGeneralistModulesRouter } = await import('../../api/routes/dashboard/generalistModules.js');
 
 const { registerWriteCommunityNewTools } = await import('../../api/mcp/tools/write-community-new.js');
-const { initializeScheduler } = await import('../../services/system/scheduleService.js');
+const { initializeScheduler, reloadGuildSchedulesAcrossShards } = await import('../../services/system/scheduleService.js');
+const { cache } = await import('../../utils/cache.js');
 const { getAutoResponsesForGuild } = await import('../../services/features/autoResponseService.js');
 
 type Resultat = { isError?: boolean; content: Array<{ text: string }> };
@@ -201,6 +207,8 @@ async function ecrireDepuisDashboard(routeur: (client: Client) => Hono, method: 
 }
 
 beforeEach(async () => {
+  fuseau = 'America/Toronto';
+  await cache.invalidateGuild(GUILD_ID);
   serveurSurLeShard(0);
   taches.clear();
   // Vide la mémoire du planificateur entre deux cas.
@@ -208,6 +216,24 @@ beforeEach(async () => {
   crons.length = 0;
   fauxPrisma.scheduledTask.create.mockClear();
   fauxPrisma.scheduledTask.update.mockClear();
+});
+
+describe('heure des tâches planifiées', () => {
+  test('« chaque jour à 3 h » s\'entend à l\'heure du serveur, pas en UTC', async () => {
+    const { job } = await tacheEnCours('0 3 * * *');
+    expect(job.timezone).toBe('America/Toronto');
+  });
+
+  // Le shard du serveur garde l'ancien fuseau en mémoire : seul celui de l'API a vidé la sienne.
+  test('changer le fuseau du serveur replanifie ses tâches actives', async () => {
+    const { job } = await tacheEnCours('0 3 * * *');
+
+    fuseau = 'Europe/Paris';
+    await reloadGuildSchedulesAcrossShards(client, GUILD_ID);
+
+    expect(job.stop).toHaveBeenCalledTimes(1);
+    expect(crons.map((cron) => cron.timezone)).toEqual(['America/Toronto', 'Europe/Paris']);
+  });
 });
 
 describe('tâches planifiées écrites par MCP ou le dashboard', () => {

@@ -7,6 +7,8 @@ import { isInstanceBlocked } from './instanceBlock.js';
 import { missingScheduledTaskTarget, type ScheduledTaskType } from '@kotbo/shared';
 import { isLockable, lockChannel, unlockChannel, type LockableChannel } from '../moderation/lockdownService.js';
 import { resolveGuildLocale } from '../../utils/i18n.js';
+import { cache } from '../../utils/cache.js';
+import { resolveGuildTimezone } from '../../utils/timezone.js';
 import * as m from '../../lib/paraglide/messages.js';
 
 const activeCronJobs = new Map<string, cron.ScheduledTask>();
@@ -65,6 +67,11 @@ export async function initializeScheduler(client: Client): Promise<void> {
 }
 
 export async function startSchedule(client: Client, task: ScheduledTask): Promise<void> {
+  // Le process tourne en UTC : sans fuseau, « chaque jour à 20 h » partait à
+  // 22 h à Paris. Lu avant de toucher aux tâches en mémoire : une attente entre
+  // l'arrêt et la planification laisserait deux appels planifier la même tâche.
+  const timezone = await resolveGuildTimezone(task.guildId);
+
   // Arrêter l'ancienne planification si elle existe déjà
   if (activeCronJobs.has(task.id)) {
     activeCronJobs.get(task.id)!.stop();
@@ -89,10 +96,10 @@ export async function startSchedule(client: Client, task: ScheduledTask): Promis
       } catch (err) {
         logger.error('Scheduler', `Erreur lors de l'exécution automatique de la tâche ${task.id}:`, err);
       }
-    });
+    }, { timezone });
 
     activeCronJobs.set(task.id, job);
-    logger.info('Scheduler', `Tâche "${task.name}" (${task.id}) planifiée avec le motif : "${task.cron}"`);
+    logger.info('Scheduler', `Tâche "${task.name}" (${task.id}) planifiée avec le motif : "${task.cron}" (${timezone})`);
   } catch (error) {
     logger.error('Scheduler', `Impossible de planifier la tâche ${task.id}:`, error);
   }
@@ -118,20 +125,35 @@ export async function reloadSchedule(client: Client, scheduleId: string): Promis
   }
 }
 
+/** Replanifie toutes les tâches actives d'un serveur, après un changement de fuseau. */
+export async function reloadGuildSchedules(client: Client, guildId: string): Promise<void> {
+  // Chaque shard a sa mémoire : seul celui de l'API a vidé la sienne, et l'ancien
+  // fuseau resterait lu ici jusqu'à une minute.
+  await cache.invalidateGuild(guildId);
+  const tasks = await prisma.scheduledTask.findMany({ where: { guildId, enabled: true } });
+  for (const task of tasks) await startSchedule(client, task);
+}
+
 /**
- * Recharge la tâche dans chaque shard : seul celui de son serveur la planifie,
- * alors que l'API (dashboard, MCP) n'écrit que depuis le shard 0.
+ * Exécute un rechargement dans chaque shard : seul celui du serveur planifie ses
+ * tâches, alors que l'API (dashboard, MCP) n'écrit que depuis le shard 0.
  */
-export async function reloadScheduleAcrossShards(client: Client, scheduleId: string): Promise<void> {
-  if (!client.shard) return reloadSchedule(client, scheduleId);
+async function acrossShards(client: Client, action: 'reloadSchedule' | 'reloadGuildSchedules', id: string): Promise<void> {
+  if (!client.shard) return (action === 'reloadSchedule' ? reloadSchedule : reloadGuildSchedules)(client, id);
   // Le corps est sérialisé puis exécuté dans chaque shard : il recharge ce module par son URL.
   await client.shard.broadcastEval(async (shardClient, context) => {
-    const { reloadSchedule } = await import(context.servicePath);
-    await reloadSchedule(shardClient, context.scheduleId);
-  }, { context: { servicePath: import.meta.url, scheduleId } }).catch((err: unknown) => {
-    logger.error('Scheduler', `Rechargement de la tâche ${scheduleId} non propagé à tous les shards :`, err);
+    const service = await import(context.servicePath);
+    await service[context.action](shardClient, context.id);
+  }, { context: { servicePath: import.meta.url, action, id } }).catch((err: unknown) => {
+    logger.error('Scheduler', `Rechargement (${action} ${id}) non propagé à tous les shards :`, err);
   });
 }
+
+export const reloadScheduleAcrossShards = (client: Client, scheduleId: string): Promise<void> =>
+  acrossShards(client, 'reloadSchedule', scheduleId);
+
+export const reloadGuildSchedulesAcrossShards = (client: Client, guildId: string): Promise<void> =>
+  acrossShards(client, 'reloadGuildSchedules', guildId);
 
 /** Forme attendue de `messageEmbed`. Tout champ absent est simplement ignore. */
 type ScheduledEmbed = {
