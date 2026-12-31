@@ -11,6 +11,7 @@ import { demoDb, demoId } from '../db';
 import { row } from '../model';
 import { G } from '../crud';
 import { DAY, ME, ago, channelByName } from '../fixtures';
+import type { AiSettings } from '../../api/ai';
 import { DEMO_GUILD_ID, DEMO_GUILD_NAME } from '../mode';
 
 const backupSeed = () => [
@@ -284,13 +285,13 @@ export function registerToolsRoutes(): void {
     expiresAt: new Date(Date.now() + 3600_000).toISOString(),
   }));
   // Fonctionnalités IA : la démo montre la page, sans clé ni appel à un modèle.
-  const ai = () => ({
+  const ai = (): AiSettings => ({
     planOk: true,
     kotboAvailable: true,
-    kotboHourlyLimits: { tickets: 30, analytics: 20, level_import: 20 },
+    kotboHourlyLimits: { tickets: 30, analytics: 20, level_import: 20, moderation: 20, management: 20, writing: 20 },
     kotboUsed: 0,
     providers: ['anthropic', 'openai', 'mistral', 'gemini', 'groq', 'openrouter'],
-    modules: { tickets: 'kotbo', analytics: 'off', level_import: 'kotbo' },
+    modules: { tickets: 'kotbo', analytics: 'off', level_import: 'kotbo', moderation: 'off', management: 'off', writing: 'kotbo' },
     keys: [],
   });
   route('GET', `${G}/ai`, ai);

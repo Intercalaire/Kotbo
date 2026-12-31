@@ -75,7 +75,20 @@ export const CHANNELS = [
 
 export const VOICE_CHANNELS = [channel('900000000000000330', 'Squad', 'voice'), channel('900000000000000331', 'Réunion staff', 'voice')];
 
-export const channelByName = (name: string) => CHANNELS.find((c) => c.name === name)!;
+/** Salons des jeux et des confessions : hors de `CHANNELS`, dont dépendent les statistiques. */
+export const GAME_CHANNELS = [
+  channel('900000000000000360', 'comptage'),
+  channel('900000000000000361', 'histoire-en-un-mot'),
+  channel('900000000000000362', 'nombre-mystère'),
+  channel('900000000000000363', 'chaîne-de-mots'),
+  channel('900000000000000364', 'devinettes-en-emojis'),
+  channel('900000000000000365', 'mot-interdit'),
+  channel('900000000000000366', 'emojis-seulement'),
+  channel('900000000000000367', 'image-du-jour'),
+  channel('900000000000000368', 'confessions'),
+];
+
+export const channelByName = (name: string) => [...CHANNELS, ...GAME_CHANNELS].find((c) => c.name === name)!;
 
 // ── Personnes ──────────────────────────────────────────────────────────
 

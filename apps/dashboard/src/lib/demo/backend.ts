@@ -118,6 +118,24 @@ export type Forgiving = number &
   Forgiving[] &
   Pick<string, 'startsWith' | 'trim'> & { [key: string]: Forgiving };
 
+/** Clés dont la seule présence change le sens de la réponse : promesse, sérialisation, échec. */
+const NEVER_INVENTED = new Set<PropertyKey>(['toJSON', 'then', 'error']);
+
+const isStandIn = (target: object, key: PropertyKey) =>
+  typeof key === 'string' && !(key in target) && !NEVER_INVENTED.has(key) && !(Array.isArray(target) && /^\d+$/.test(key));
+
+/**
+ * Annonce ce que `get` saura rendre. Un `$state` de Svelte demande d'abord si la clé
+ * existe et si elle est modifiable : sans cela, il lisait `undefined` et la page plantait.
+ */
+const standInPresence = {
+  has: (target: object, key: PropertyKey) => key in target || isStandIn(target, key),
+  getOwnPropertyDescriptor: (target: object, key: PropertyKey): PropertyDescriptor | undefined =>
+    isStandIn(target, key)
+      ? { configurable: true, enumerable: true, writable: true, value: forgiving([]) }
+      : Reflect.getOwnPropertyDescriptor(target, key),
+};
+
 /**
  * Valeur « vide mais sûre » pour une route que la démo ne connaît pas : chaque
  * propriété absente rend une autre valeur vide, `length` vaut 0, l'itération ne
@@ -130,20 +148,22 @@ export function forgiving<T>(value: T): [keyof T] extends [never] ? Forgiving : 
 export function forgiving(value: unknown): unknown {
   if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
     return new Proxy(value as Record<PropertyKey, unknown>, {
+      ...standInPresence,
       get(target, key) {
         if (key in target) return forgiving(target[key as string]);
         if (typeof key === 'symbol') return key === Symbol.toPrimitive ? () => '' : undefined;
-        if (key === 'toJSON' || key === 'then') return undefined;
+        if (NEVER_INVENTED.has(key)) return undefined;
         return forgiving([]);
       },
     });
   }
   if (Array.isArray(value)) {
     return new Proxy(value, {
+      ...standInPresence,
       get(target, key, receiver) {
         if (key === Symbol.toPrimitive) return (hint: string) => (hint === 'number' ? 0 : '');
         if (typeof key === 'symbol' || key in target) return Reflect.get(target, key, receiver);
-        if (key === 'toJSON' || key === 'then') return undefined;
+        if (NEVER_INVENTED.has(key)) return undefined;
         // Une page peut traiter ce vide comme une chaîne absente : `.startsWith`, `.trim`…
         const asString = (String.prototype as unknown as Record<string, unknown>)[key];
         if (typeof asString === 'function') return (...args: unknown[]) => (asString as (...a: unknown[]) => unknown).apply('', args);

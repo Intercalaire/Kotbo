@@ -31,3 +31,22 @@ describe('forgiving, vide traité comme une chaîne', () => {
     expect(res.name.trim()).toBe('');
   });
 });
+
+describe('forgiving, lu à travers un $state', () => {
+  // Svelte demande `clé in valeur` avant de lire : sans réponse, la page recevait `undefined`.
+  test('une propriété absente est annoncée comme présente et modifiable', () => {
+    const res = forgiving({});
+    expect('latestByStaff' in res).toBe(true);
+    expect(Object.getOwnPropertyDescriptor(res, 'latestByStaff')).toMatchObject({ writable: true, configurable: true });
+    expect('exemptRoleIds' in res.config).toBe(true);
+  });
+
+  test('ni promesse, ni erreur, ni élément de liste inventés', () => {
+    const res = forgiving({});
+    expect('then' in res).toBe(false);
+    expect('error' in res).toBe(false);
+    expect(res.error).toBeUndefined();
+    expect('0' in res.items).toBe(false);
+    expect(Object.keys(res)).toEqual([]);
+  });
+});

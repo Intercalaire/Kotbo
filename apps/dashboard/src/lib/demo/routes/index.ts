@@ -18,6 +18,7 @@ import { registerModulesRoutes } from './modules';
 import { registerSanctionsRoutes } from './sanctions';
 import { registerSessionRoutes } from './session';
 import { registerStaffRoutes } from './staff';
+import { registerStaffProfileRoutes } from './staffProfile';
 import { registerTelemetryRoutes } from './telemetry';
 import { registerTicketsRoutes } from './tickets';
 import { registerPulseRoutes } from './pulse';
@@ -93,6 +94,7 @@ export function registerDemoRoutes(): void {
   registerSanctionsRoutes();
   registerTicketsRoutes();
   registerStaffRoutes();
+  registerStaffProfileRoutes();
   registerAutoModRoutes();
   registerLevelingRoutes();
   registerEconomyRoutes();

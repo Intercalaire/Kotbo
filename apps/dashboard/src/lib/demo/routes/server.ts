@@ -7,7 +7,7 @@
 import { route } from '../backend';
 import { demoDb } from '../db';
 import { messageCorpus, toMessageLogEntry } from '../activity';
-import { CATEGORIES, CHANNELS, VOICE_CHANNELS, ago, channelByName } from '../fixtures';
+import { CATEGORIES, CHANNELS, GAME_CHANNELS, VOICE_CHANNELS, ago, channelByName } from '../fixtures';
 import { DEMO_GUILD_ID } from '../mode';
 
 const MESSAGE_LOG_CONFIG = 'message-logs/config';
@@ -16,10 +16,12 @@ const DELETED = 'message-logs/deleted';
 
 export function registerServerRoutes(): void {
   route('GET', '/api/dashboard/guilds/:guildId/channels', () => ({
-    textChannels: CHANNELS.map(({ id, name, mention, type }) => ({ id, name, mention, type })),
+    textChannels: [...CHANNELS, ...GAME_CHANNELS].map(({ id, name, mention, type }) => ({ id, name, mention, type })),
     voiceChannels: VOICE_CHANNELS.map(({ id, name }) => ({ id, name, mention: `<#${id}>` })),
     categories: CATEGORIES.map(({ id, name }) => ({ id, name, mention: `<#${id}>` })),
   }));
+
+  route('GET', '/api/dashboard/guilds/:guildId/stickers', () => ({ used: 3, total: 5, canUpload: true }));
 
   route('GET', '/api/dashboard/guilds/:guildId/message-logs/channels', ({ query }) => {
     const authorId = query.get('authorId');

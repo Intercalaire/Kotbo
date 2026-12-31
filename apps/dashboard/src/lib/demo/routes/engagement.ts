@@ -112,14 +112,14 @@ const GAME_ROLES = [
 const funSeed = () => ({
   config: {
     funEnabled: true,
-    funCountingChannelId: '900000000000000360',
-    funOneWordStoryChannelId: '900000000000000361',
-    funGuessNumberChannelId: '900000000000000362',
-    funWordChainChannelId: '900000000000000363',
-    funEmojiRiddleChannelId: '900000000000000364',
-    funNeverSayChannelId: '900000000000000365',
-    funEmojiOnlyChannelId: '900000000000000366',
-    funImageOfDayChannelId: '900000000000000367',
+    funCountingChannelId: channelByName('comptage').id,
+    funOneWordStoryChannelId: channelByName('histoire-en-un-mot').id,
+    funGuessNumberChannelId: channelByName('nombre-mystère').id,
+    funWordChainChannelId: channelByName('chaîne-de-mots').id,
+    funEmojiRiddleChannelId: channelByName('devinettes-en-emojis').id,
+    funNeverSayChannelId: channelByName('mot-interdit').id,
+    funEmojiOnlyChannelId: channelByName('emojis-seulement').id,
+    funImageOfDayChannelId: channelByName('image-du-jour').id,
     funPunitiveMode: true,
     funEmojiRiddleUseDefaults: true,
     funRewardCoins: 50,
@@ -148,7 +148,7 @@ const confessions = () => [
 ];
 
 const confessionConfigSeed = () => ({
-  channelId: '900000000000000368' as string | null,
+  channelId: channelByName('confessions').id as string | null,
   logChannelId: channelByName('logs').id as string | null,
   cooldownSeconds: 600,
   replyCooldownSeconds: 60,
