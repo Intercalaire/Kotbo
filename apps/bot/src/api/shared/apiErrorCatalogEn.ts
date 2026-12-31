@@ -648,6 +648,8 @@ export const API_ERRORS_EN: Readonly<Record<string, string>> = {
   'Le bot n\'a pas les permissions Discord necessaires pour cette action': 'The bot is missing the Discord permissions needed for this action',
   'Le bot n\'a pas pu créer le salon sur l\'un des serveurs (permission Gérer les salons ?)': 'The bot couldn\'t create the channel on one of the servers (missing Manage Channels permission?)',
   'Le bot n\'a pas pu envoyer ou modifier le message (vérifiez ses permissions)': 'The bot couldn\'t send or edit the message (check its permissions)',
+  'Le bot n\'a pas pu modifier ce message : il ne peut modifier que ceux qu\'il a envoyés': 'The bot couldn\'t edit this message: it can only edit messages it sent itself',
+  'Message introuvable dans ce salon : vérifiez son identifiant, ou videz le champ pour en envoyer un nouveau': 'Message not found in this channel: check its ID, or clear the field to send a new one',
   'Le bot n\'est pas présent sur ce serveur': 'The bot isn\'t on this server',
   'Le bot n\'est pas présent sur l\'un des serveurs cibles': 'The bot isn\'t on one of the target servers',
   'Le bot n\'est pas présent sur le serveur staff': 'The bot isn\'t on the staff server',

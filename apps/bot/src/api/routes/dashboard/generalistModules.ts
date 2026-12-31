@@ -11,6 +11,7 @@ import { createXpBoost, listXpBoosts, stopOrDeleteXpBoost } from '../../../servi
 import { externalLevelsJob, forgetExternalLevels, isLevelImportSource, type ExternalLevel } from '../../../services/progression/levelImportSources.js';
 import { extractLeaderboardWithLlm, type LlmImportInput } from '../../../services/progression/levelImportLlm.js';
 import { getGuildPlan } from '../../../services/system/planService.js';
+import { deliverEmbedMessage } from '../../../services/system/embedMessageDelivery.js';
 import { UserFacingError } from '../../../utils/userFacingError.js';
 import { getOrCreateWelcomeConfig } from '../../../services/features/welcomeGoodbyeService.js';
 import { parseCardDesign } from '@kotbo/shared/welcomeCard';
@@ -3055,6 +3056,7 @@ export function createGeneralistModulesRouter(client: Client) {
         content: body.content || undefined,
         embeds: hasEmbedData ? [embed] : undefined,
         files: banner ? [banner] : undefined,
+        replacedFile: BANNER_FILE,
         // Comme /say : le bot écrit à la place de l'auteur, il ne notifie donc
         // @everyone et les rôles que si l'auteur en a lui-même le droit ici.
         allowedMentions: author && channel.permissionsFor(author).has(PermissionFlagsBits.MentionEveryone)
@@ -3062,25 +3064,8 @@ export function createGeneralistModulesRouter(client: Client) {
           : { parse: ['users' as const] },
       };
 
-      let messageSent;
-      if (body.messageId) {
-        // Tenter de modifier un message existant
-        const msg = await channel.messages.fetch(body.messageId).catch(() => null);
-        if (msg) {
-          // L'ancienne bannière partirait en image orpheline sous le message.
-          const attachments = [...msg.attachments.values()].filter((a) => a.name !== BANNER_FILE);
-          messageSent = await msg.edit({ ...messageOptions, attachments }).catch(() => null);
-        }
-      }
-
-      if (!messageSent) {
-        // Envoyer un nouveau message
-        messageSent = await channel.send(messageOptions).catch(() => null);
-      }
-
-      if (!messageSent) {
-        return send(c, { error: "Le bot n'a pas pu envoyer ou modifier le message (vérifiez ses permissions)." }, 500);
-      }
+      const delivery = await deliverEmbedMessage(channel, body.messageId, messageOptions);
+      if ('error' in delivery) return send(c, { error: delivery.error }, delivery.status);
 
       await pushAudit(guildId, {
         user: auditUser,
@@ -3088,11 +3073,11 @@ export function createGeneralistModulesRouter(client: Client) {
         context: getGuildName(client, guildId),
         module: 'EmbedBuilder',
         eventType: 'Manuel',
-        details: `Embed envoyé dans le salon <#${body.channelId}> (Message: ${messageSent.id}).`,
+        details: `Embed envoyé dans le salon <#${body.channelId}> (Message: ${delivery.messageId}).`,
         channelId: body.channelId
       });
 
-      return send(c, { ok: true, messageId: messageSent.id });
+      return send(c, { ok: true, messageId: delivery.messageId });
     } catch (err) {
       logger.error('EmbedBuilderAPI', 'Error building/sending embed:', err);
       return fail(c, err, "Erreur lors du traitement de l'embed", 'EmbedBuilderAPI');
